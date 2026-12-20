@@ -6,7 +6,7 @@
     android:viewportHeight="108">
     <!-- One flat shape: a folder with a keyhole cut out. -->
     <path
-        android:fillColor="#FFA8F0DC"
+        android:fillColor="#FFFFFFFF"
         android:fillType="evenOdd"
         android:pathData="M35,36h12l6,6h20a5,5 0,0 1,5 5v20a5,5 0,0 1,-5 5h-38a5,5 0,0 1,-5 -5v-26a5,5 0,0 1,5 -5zM54,51.6a3.6,3.6 0,0 1,2 6.6l1.2,5.8h-6.4l1.2,-5.8a3.6,3.6 0,0 1,2 -6.6z" />
 </vector>
