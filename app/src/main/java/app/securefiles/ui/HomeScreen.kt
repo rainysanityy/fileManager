@@ -103,11 +103,15 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            MediumExtendedFloatingActionButton(
-                onClick = onPickFolder,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.home_grant_folder)) },
-            )
+            // With all files access every folder is reachable already; granting
+            // single folders would only be redundant.
+            if (!vm.allFilesAccess) {
+                MediumExtendedFloatingActionButton(
+                    onClick = onPickFolder,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.home_grant_folder)) },
+                )
+            }
         },
     ) { padding ->
         LazyColumn(
@@ -160,8 +164,12 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "header") { SectionTitle(stringResource(R.string.home_folders_header)) }
-            if (folders.isEmpty()) {
+            // The section disappears with all files access. Grants made earlier stay
+            // listed so they can still be revoked.
+            if (!vm.allFilesAccess || folders.isNotEmpty()) {
+                item(key = "header") { SectionTitle(stringResource(R.string.home_folders_header)) }
+            }
+            if (!vm.allFilesAccess && folders.isEmpty()) {
                 item(key = "empty") { EmptyFolders() }
             }
             itemsIndexed(folders, key = { _, root -> root.volume.toString() }) { index, root ->
