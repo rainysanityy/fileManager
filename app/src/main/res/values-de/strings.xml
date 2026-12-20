@@ -214,7 +214,7 @@
         <item quantity="one">%1$d angeforderte Berechtigung</item>
         <item quantity="other">%1$d angeforderte Berechtigungen</item>
     </plurals>
-    <string name="apk_hint">Vergleiche das Zertifikat mit dem, das der Entwickler veröffentlicht. „Weiter“ übergibt das Paket an den System-Installer.</string>
+    <string name="apk_hint">Vergleiche das Zertifikat mit dem, das der Entwickler veröffentlicht. „Weiter“ übergibt das Paket an den System-Installer. Beim ersten Mal fragt Android, ob diese App Apps installieren darf.</string>
     <string name="apk_install">Weiter zum Installer</string>
 
     <string name="settings_incognito">Inkognito-Tastatur</string>

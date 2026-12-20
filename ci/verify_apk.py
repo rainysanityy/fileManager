@@ -17,6 +17,7 @@ ALLOWED_PERMISSIONS = {
     "android.permission.USE_BIOMETRIC",
     "android.permission.HIDE_OVERLAY_WINDOWS",
     "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
     # Signature-level permission AndroidX declares for its own unexported receivers.
     PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }

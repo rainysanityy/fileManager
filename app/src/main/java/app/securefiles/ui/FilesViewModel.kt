@@ -520,9 +520,12 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The user decided to open the file despite the prompt. */
     fun confirmOpen() {
-        val entry = openPrompt?.entry ?: return
+        val prompt = openPrompt ?: return
         openPrompt = null
-        prepareHandOver(entry, share = false, strip = null)
+        // A package only reaches the system installer under the package MIME type;
+        // providers often report such files as generic binary data.
+        val mimeType = if (prompt is OpenPrompt.Apk) APK_MIME else null
+        prepareHandOver(prompt.entry, share = false, strip = null, mimeType = mimeType)
     }
 
     fun confirmShare(removeMetadata: Boolean) {
@@ -541,15 +544,25 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun prepareHandOver(entry: DocEntry, share: Boolean, strip: TypeSniffer.Kind?) {
+    private fun prepareHandOver(
+        entry: DocEntry,
+        share: Boolean,
+        strip: TypeSniffer.Kind?,
+        mimeType: String? = null,
+    ) {
         runOperation(text(R.string.busy_preparing), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
             progress(entry.name)
-            emitHandOver(entry, share, strip)
+            emitHandOver(entry, share, strip, mimeType)
         }
     }
 
-    private suspend fun emitHandOver(entry: DocEntry, share: Boolean, strip: TypeSniffer.Kind?) {
-        _handOvers.tryEmit(HandOver(repo.shareUri(entry, strip), entry.mimeType, share))
+    private suspend fun emitHandOver(
+        entry: DocEntry,
+        share: Boolean,
+        strip: TypeSniffer.Kind?,
+        mimeType: String? = null,
+    ) {
+        _handOvers.tryEmit(HandOver(repo.shareUri(entry, strip), mimeType ?: entry.mimeType, share))
     }
 
     /** Deletes decrypted or stripped copies left over from earlier hand-overs. */

@@ -18,6 +18,15 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!--
+        Needed to hand an installation package to the system installer; without
+        it the installer closes immediately. It installs nothing by itself: the
+        user must allow "install unknown apps" for this app in the system
+        settings and confirm every single installation in the system dialog.
+    -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:ignore="RequestInstallPackagesPolicy" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 

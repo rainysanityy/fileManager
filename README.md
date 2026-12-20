@@ -29,6 +29,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Maßnahme | Umsetzung |
 | --- | --- |
 | Kein Netzwerk | Keine `INTERNET`-Berechtigung im Manifest |
+| Installieren nur über das System | `REQUEST_INSTALL_PACKAGES` erlaubt lediglich, ein Paket an den System-Installer zu übergeben; du musst das in den Systemeinstellungen freigeben und jede Installation einzeln bestätigen |
 | Vollzugriff nur auf Wunsch | Standard ist das Storage Access Framework (nur freigegebene Ordner). `MANAGE_EXTERNAL_STORAGE` ist deklariert, wirkt aber erst, wenn du es in den Systemeinstellungen einschaltest |
 | Minimale IPC-Angriffsfläche | Einzige exportierte Komponente ist die Launcher-Activity; keine Services, keine Receiver, zwei nicht exportierte Provider (AndroidX-Init, FileProvider) |
 | Pfade eingesperrt | Im SAF-Modus gibt es keine Pfade. Im Vollzugriff wird jeder Pfad kanonisiert und muss in einem eingehängten Speicher-Volume liegen; Symlinks werden weder angezeigt noch verfolgt |
