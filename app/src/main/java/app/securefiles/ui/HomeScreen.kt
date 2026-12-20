@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,10 +53,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.securefiles.R
 import app.securefiles.data.RootEntry
+import app.securefiles.data.Volume
 import app.securefiles.security.NameValidator
 
 @Composable
-fun HomeScreen(vm: FilesViewModel, snackbar: SnackbarHostState, onPickFolder: () -> Unit) {
+fun HomeScreen(
+    vm: FilesViewModel,
+    snackbar: SnackbarHostState,
+    onPickFolder: () -> Unit,
+    onManageAllFiles: () -> Unit,
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var revokeTarget by remember { mutableStateOf<RootEntry?>(null) }
 
@@ -65,7 +72,13 @@ fun HomeScreen(vm: FilesViewModel, snackbar: SnackbarHostState, onPickFolder: ()
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                subtitle = { Text(stringResource(R.string.home_subtitle)) },
+                subtitle = {
+                    Text(
+                        stringResource(
+                            if (vm.allFilesAccess) R.string.home_subtitle_full else R.string.home_subtitle_scoped,
+                        ),
+                    )
+                },
                 actions = {
                     IconButton(onClick = vm::openSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
@@ -87,7 +100,16 @@ fun HomeScreen(vm: FilesViewModel, snackbar: SnackbarHostState, onPickFolder: ()
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "posture") { PostureCard(vm.settings.state.blockScreenshots, vm.settings.state.appLock) }
+            item(key = "posture") {
+                PostureCard(
+                    scoped = !vm.allFilesAccess,
+                    screenshotsBlocked = vm.settings.state.blockScreenshots,
+                    appLock = vm.settings.state.appLock,
+                )
+            }
+            if (!vm.allFilesAccess) {
+                item(key = "allfiles") { AllFilesCard(onGrant = onManageAllFiles) }
+            }
             item(key = "header") {
                 Text(
                     text = stringResource(R.string.home_granted_header),
@@ -105,11 +127,12 @@ fun HomeScreen(vm: FilesViewModel, snackbar: SnackbarHostState, onPickFolder: ()
                     )
                 }
             }
-            items(vm.roots, key = { it.treeUri.toString() }) { root ->
+            items(vm.roots, key = { it.volume.toString() }) { root ->
                 RootCard(
                     root = root,
                     onOpen = { vm.openRoot(root) },
-                    onRevoke = { revokeTarget = root },
+                    // Folder grants are revoked here; all files access only in system settings.
+                    onRevoke = { if (root.volume is Volume.Saf) revokeTarget = root else onManageAllFiles() },
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -136,7 +159,7 @@ fun HomeScreen(vm: FilesViewModel, snackbar: SnackbarHostState, onPickFolder: ()
 
 /** At-a-glance summary of what the app can and cannot do right now. */
 @Composable
-private fun PostureCard(screenshotsBlocked: Boolean, appLock: Boolean) {
+private fun PostureCard(scoped: Boolean, screenshotsBlocked: Boolean, appLock: Boolean) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -150,10 +173,30 @@ private fun PostureCard(screenshotsBlocked: Boolean, appLock: Boolean) {
                 Text(stringResource(R.string.posture_title), style = MaterialTheme.typography.titleLargeEmphasized)
             }
             PostureRow(true, stringResource(R.string.posture_no_network))
-            PostureRow(true, stringResource(R.string.posture_scoped))
+            PostureRow(scoped, stringResource(R.string.posture_scoped))
             PostureRow(true, stringResource(R.string.posture_no_backup))
             PostureRow(screenshotsBlocked, stringResource(R.string.posture_screenshots))
             PostureRow(appLock, stringResource(R.string.posture_lock))
+        }
+    }
+}
+
+/** Opt-in for whole-storage access; the default stays "granted folders only". */
+@Composable
+private fun AllFilesCard(onGrant: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.allfiles_title), style = MaterialTheme.typography.titleMediumEmphasized)
+            Text(
+                text = stringResource(R.string.allfiles_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = onGrant) { Text(stringResource(R.string.allfiles_grant)) }
         }
     }
 }
@@ -201,14 +244,21 @@ private fun RootCard(root: RootEntry, onOpen: () -> Unit, onRevoke: () -> Unit, 
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
-                // Showing the provider authority makes it obvious which app serves this tree.
+                // Provider authority or mount path: makes it obvious what backs this entry.
                 Text(
-                    text = root.authority,
+                    text = root.detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (root.volume is Volume.Local) {
+                    Text(
+                        text = stringResource(R.string.root_full_access),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (!root.writable) {
                     Text(
                         text = stringResource(R.string.root_read_only),
@@ -218,7 +268,11 @@ private fun RootCard(root: RootEntry, onOpen: () -> Unit, onRevoke: () -> Unit, 
                 }
             }
             IconButton(onClick = onRevoke) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.revoke_title))
+                if (root.volume is Volume.Saf) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.revoke_title))
+                } else {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.allfiles_manage))
+                }
             }
         }
     }

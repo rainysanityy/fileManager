@@ -1,6 +1,10 @@
 package app.securefiles
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +14,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import app.securefiles.data.DocEntry
 import app.securefiles.security.AppLock
 import app.securefiles.security.SafeIntents
 import app.securefiles.security.WindowHardening
@@ -54,12 +59,17 @@ class MainActivity : ComponentActivity() {
                     }
                     Crossfade(targetState = vm.screen, label = "screen") { screen ->
                         when (screen) {
-                            Screen.HOME -> HomeScreen(vm, snackbar, onPickFolder = { pickTree.launch(null) })
+                            Screen.HOME -> HomeScreen(
+                                vm = vm,
+                                snackbar = snackbar,
+                                onPickFolder = { pickTree.launch(null) },
+                                onManageAllFiles = ::openAllFilesSettings,
+                            )
                             Screen.BROWSER -> BrowserScreen(
                                 vm = vm,
                                 snackbar = snackbar,
-                                onOpen = { if (!SafeIntents.view(this, it)) vm.reportOpenFailed() },
-                                onShare = { if (!SafeIntents.share(this, it)) vm.reportOpenFailed() },
+                                onOpen = { handOver(it, share = false) },
+                                onShare = { handOver(it, share = true) },
                             )
                             Screen.SETTINGS -> SettingsScreen(
                                 vm = vm,
@@ -73,10 +83,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // "All files access" is granted and revoked in the system settings.
+        vm.refreshRoots()
+    }
+
     override fun onStop() {
         super.onStop()
         // Re-lock as soon as the app is no longer visible. Rotation is not leaving.
         if (!isChangingConfigurations) vm.lockIfEnabled()
+    }
+
+    private fun handOver(entry: DocEntry, share: Boolean) {
+        val uri = vm.shareUri(entry)
+        val started = uri != null && if (share) {
+            SafeIntents.share(this, uri, entry.mimeType)
+        } else {
+            SafeIntents.view(this, uri, entry.mimeType)
+        }
+        if (!started) vm.reportOpenFailed()
+    }
+
+    /** The permission can only be toggled by the user on this system settings page. */
+    private fun openAllFilesSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)),
+            )
+        } catch (e: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (e2: ActivityNotFoundException) {
+                vm.reportOpenFailed()
+            }
+        }
     }
 
     private fun unlock() {

@@ -14,9 +14,10 @@
     <string name="posture_active">Aktiv</string>
     <string name="posture_inactive">Inaktiv</string>
 
-    <string name="home_subtitle">Kein Netzwerk · kein Vollzugriff auf den Speicher</string>
+    <string name="home_subtitle_scoped">Kein Netzwerk · nur freigegebene Ordner</string>
+    <string name="home_subtitle_full">Kein Netzwerk · Vollzugriff aktiv</string>
     <string name="home_grant_folder">Ordner freigeben</string>
-    <string name="home_granted_header">Freigegebene Ordner</string>
+    <string name="home_granted_header">Speicher und freigegebene Ordner</string>
     <string name="home_empty">Noch kein Ordner freigegeben. Diese App sieht nur die Ordner, die du ihr ausdrücklich übergibst.</string>
     <string name="root_read_only">Nur lesen</string>
 
@@ -101,4 +102,10 @@
     <string name="settings_hidden_summary">Zeigt auch Einträge, deren Name mit einem Punkt beginnt.</string>
     <string name="settings_dynamic">Dynamische Farben</string>
     <string name="settings_dynamic_summary">Übernimmt die Farbpalette vom Hintergrundbild.</string>
+
+    <string name="allfiles_title">Zugriff auf alle Dateien</string>
+    <string name="allfiles_body">Nötig, um den System-Dateimanager zu ersetzen. Die App kann dann alles im gemeinsamen Speicher lesen und ändern. Ohne diesen Zugriff sieht sie nur Ordner, die du freigibst. Du kannst ihn jederzeit in den Systemeinstellungen wieder abschalten.</string>
+    <string name="allfiles_grant">Systemeinstellung öffnen</string>
+    <string name="allfiles_manage">Zugriff auf alle Dateien verwalten</string>
+    <string name="root_full_access">Vollzugriff</string>
 </resources>

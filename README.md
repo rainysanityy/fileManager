@@ -10,6 +10,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 ## Funktionen
 
 - Ordner über die Systemauswahl freigeben, Zugriff je Ordner wieder entziehen
+- Optional: Zugriff auf alle Dateien, um den System-Dateimanager zu ersetzen
 - Durchsuchen mit Breadcrumbs, Mehrfachauswahl
 - Ordner/Datei anlegen, umbenennen, kopieren, verschieben, löschen (mit Abbruch)
 - SHA-256-Prüfsumme einer Datei
@@ -21,12 +22,13 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Maßnahme | Umsetzung |
 | --- | --- |
 | Kein Netzwerk | Keine `INTERNET`-Berechtigung im Manifest |
-| Kein Vollzugriff | Weder `MANAGE_EXTERNAL_STORAGE` noch `READ/WRITE_EXTERNAL_STORAGE`; ausschließlich Storage Access Framework |
-| Minimale IPC-Angriffsfläche | Einzige exportierte Komponente ist die Launcher-Activity; keine Services, keine Receiver, nur der nicht exportierte AndroidX-Init-Provider |
-| Keine Pfade | Es werden nie Dateisystempfade gebaut; Dokument-IDs bleiben undurchsichtige Tokens |
+| Vollzugriff nur auf Wunsch | Standard ist das Storage Access Framework (nur freigegebene Ordner). `MANAGE_EXTERNAL_STORAGE` ist deklariert, wirkt aber erst, wenn du es in den Systemeinstellungen einschaltest |
+| Minimale IPC-Angriffsfläche | Einzige exportierte Komponente ist die Launcher-Activity; keine Services, keine Receiver, zwei nicht exportierte Provider (AndroidX-Init, FileProvider) |
+| Pfade eingesperrt | Im SAF-Modus gibt es keine Pfade. Im Vollzugriff wird jeder Pfad kanonisiert und muss in einem eingehängten Speicher-Volume liegen; Symlinks werden weder angezeigt noch verfolgt |
+| Kein Überschreiben | Anlegen, Umbenennen, Kopieren und Verschieben ersetzen nie einen vorhandenen Eintrag |
 | Misstrauen gegenüber Providern | Ergebnisse begrenzt (50 000 Einträge, Tiefe 64), alle Laufzeitfehler auf `IOException` reduziert |
 | Namensprüfung | Traversal, Trennzeichen, NUL, Steuerzeichen, Bidi-/Zero-Width-Zeichen (Endungs-Spoofing) werden abgelehnt bzw. sichtbar gemacht |
-| Sichere Weitergabe | Nur `content://`, einmaliges Leserecht für genau ein Dokument, immer Systemauswahl |
+| Sichere Weitergabe | Nur `content://` (nie `file://`), einmaliges Leserecht für genau eine Datei, immer Systemauswahl |
 | Datenverlust vermeiden | Verschieben löscht die Quelle erst nach geschriebener und synchronisierter Kopie; abgebrochene Kopien werden entfernt |
 | Tapjacking | `setHideOverlayWindows(true)` und `filterTouchesWhenObscured` |
 | Bildschirminhalt | `FLAG_SECURE` und leere Vorschau in „Letzte Apps“ (Standard: an) |
@@ -39,8 +41,12 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 
 - Die App-Sperre ist eine Zugangshürde für diese App, keine Verschlüsselung. Die Dateien
   liegen weiter im gemeinsamen Speicher und sind für andere berechtigte Apps lesbar.
-- Android gibt über die Systemauswahl weder das Wurzelverzeichnis des internen Speichers
-  noch `Download` oder `Android/data` frei.
+- Mit Vollzugriff kann die App den gesamten gemeinsamen Speicher lesen und ändern; das ist
+  mehr Recht, als das Standardmodell braucht. Auf GrapheneOS sind Storage Scopes eine
+  engere Alternative.
+- `Android/data` und `Android/obb` bleiben auch mit Vollzugriff gesperrt (Android-Vorgabe).
+- Die Systemauswahl für „Datei öffnen/speichern“ in anderen Apps bleibt die des Systems;
+  die lässt sich von keiner App ersetzen.
 - Gelöschte Dateien werden nicht sicher überschrieben (auf Flash-Speicher nicht zuverlässig möglich).
 - Noch offen: Gradle-Abhängigkeitsprüfung (`gradle/verification-metadata.xml`), SHA-256 der
   Gradle-Distribution im Wrapper, auf Commit-SHA fixierte GitHub Actions, `targetSdk` 37, Suche.
@@ -50,7 +56,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 Voraussetzungen: JDK 17 oder neuer, Android SDK Platform 37.
 
 ```sh
-./gradlew testDebugUnitTest   # Tests der Namensprüfung
+./gradlew testDebugUnitTest   # Tests der Namens- und Pfadprüfung
 ./gradlew assembleDebug       # app/build/outputs/apk/debug/
 ./gradlew assembleRelease     # unsigniert, sofern kein Keystore gesetzt ist
 ```

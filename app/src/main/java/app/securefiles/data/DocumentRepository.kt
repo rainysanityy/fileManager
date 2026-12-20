@@ -1,11 +1,7 @@
 package app.securefiles.data
 
-import android.content.ContentResolver
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import app.securefiles.security.NameValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -17,159 +13,97 @@ import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /**
- * All file access of the app, exclusively through the Storage Access Framework.
+ * Single entry point for all file access.
  *
- * Design rules:
- *  * The app never builds or parses file system paths. Document IDs are opaque
- *    tokens that are only handed back to the provider that issued them.
- *  * A DocumentsProvider is another app. Anything it returns or throws is
- *    untrusted: results are bounded, names are sanitised before reuse and every
- *    runtime exception is normalised to [IOException] by [guard].
+ * Two backends sit behind it: the Storage Access Framework (always available,
+ * limited to granted folders) and direct file access (only with the opt-in
+ * "all files access"). Rules that hold for both:
+ *  * Names from listings are untrusted and sanitised before they are reused.
+ *  * Every failure, including arbitrary RuntimeExceptions thrown by a foreign
+ *    DocumentsProvider, surfaces as IOException (see [guard]).
  *  * Destructive steps happen last: a move deletes the source only after the
- *    copy has been written and synced.
+ *    copy has been written and synced. Nothing is ever overwritten.
  */
 class DocumentRepository(context: Context) {
 
-    private val resolver: ContentResolver = context.applicationContext.contentResolver
+    private val saf = SafBackend(context)
+    private val local = LocalBackend(context)
+
+    private fun backend(volume: Volume): Backend = when (volume) {
+        is Volume.Saf -> saf
+        is Volume.Local -> local
+    }
 
     // ---------------------------------------------------------------- roots
 
-    fun isAcceptableTree(uri: Uri): Boolean =
-        uri.scheme == ContentResolver.SCHEME_CONTENT &&
-            !uri.authority.isNullOrEmpty() &&
-            DocumentsContract.isTreeUri(uri)
+    fun hasAllFilesAccess(): Boolean = local.hasAccess()
 
-    /** Persists the grant returned by the system picker. Returns false if it is not a real tree grant. */
-    fun takeRoot(uri: Uri): Boolean {
-        if (!isAcceptableTree(uri)) return false
-        return try {
-            resolver.takePersistableUriPermission(uri, RW_FLAGS)
-            true
-        } catch (e: SecurityException) {
-            false
-        }
+    fun takeRoot(uri: Uri): Boolean = saf.takeRoot(uri)
+
+    fun releaseRoot(volume: Volume) {
+        if (volume is Volume.Saf) saf.releaseRoot(volume.treeUri)
     }
 
-    fun releaseRoot(uri: Uri) {
-        try {
-            resolver.releasePersistableUriPermission(uri, RW_FLAGS)
-        } catch (e: SecurityException) {
-            // Already gone; nothing to release.
-        }
-    }
-
+    /** Whole volumes first (if all files access is granted), then the granted folders. */
     suspend fun roots(): List<RootEntry> = withContext(Dispatchers.IO) {
-        resolver.persistedUriPermissions
-            .filter { it.isReadPermission && isAcceptableTree(it.uri) }
-            .map { grant ->
-                val rootId = DocumentsContract.getTreeDocumentId(grant.uri)
-                RootEntry(
-                    treeUri = grant.uri,
-                    rootDocumentId = rootId,
-                    name = queryName(grant.uri, rootId) ?: rootId,
-                    authority = grant.uri.authority.orEmpty(),
-                    writable = grant.isWritePermission,
-                )
-            }
-            .sortedBy { it.name.lowercase() }
-    }
-
-    private fun queryName(treeUri: Uri, documentId: String): String? = try {
-        val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-        resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+        val volumes = try {
+            local.roots()
+        } catch (e: RuntimeException) {
+            emptyList()
         }
-    } catch (e: Exception) {
-        null // Provider uninstalled, medium ejected, ...
+        volumes + saf.roots().sortedBy { it.name.lowercase() }
     }
 
     // -------------------------------------------------------------- listing
 
-    suspend fun list(treeUri: Uri, parentId: String, showHidden: Boolean): List<DocEntry> =
+    suspend fun list(volume: Volume, parentId: String, showHidden: Boolean): List<DocEntry> =
         withContext(Dispatchers.IO) {
-            guard {
-                val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
-                val result = ArrayList<DocEntry>()
-                resolver.query(children, PROJECTION, null, null, null)?.use { c ->
-                    while (c.moveToNext()) {
-                        coroutineContext.ensureActive()
-                        if (result.size >= MAX_ENTRIES) break
-                        if (c.isNull(0)) continue
-                        val name = if (c.isNull(1)) "" else c.getString(1)
-                        if (!showHidden && name.startsWith(".")) continue
-                        result += DocEntry(
-                            treeUri = treeUri,
-                            documentId = c.getString(0),
-                            name = name,
-                            mimeType = if (c.isNull(2)) OCTET_STREAM else c.getString(2),
-                            size = if (c.isNull(3)) -1L else c.getLong(3),
-                            lastModified = if (c.isNull(4)) 0L else c.getLong(4),
-                            flags = if (c.isNull(5)) 0 else c.getInt(5),
-                        )
-                    }
-                } ?: throw IOException("provider returned no cursor")
-                result.sortedWith(
-                    compareByDescending<DocEntry> { it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-                )
-            }
+            guard { backend(volume).list(volume, parentId, showHidden) }.sortedWith(
+                compareByDescending<DocEntry> { it.isDirectory }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            )
         }
 
     // ------------------------------------------------------------ mutations
 
-    suspend fun create(treeUri: Uri, parentId: String, name: String, directory: Boolean): Uri =
+    suspend fun create(volume: Volume, parentId: String, name: String, directory: Boolean): Unit =
         withContext(Dispatchers.IO) {
             requireValid(name)
-            guard {
-                val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
-                val mime = if (directory) Document.MIME_TYPE_DIR else OCTET_STREAM
-                DocumentsContract.createDocument(resolver, parent, mime, name)
-                    ?: throw IOException("create failed")
-            }
+            guard { backend(volume).create(volume, parentId, name, OCTET_STREAM, directory) }
         }
 
     suspend fun rename(entry: DocEntry, newName: String): Unit = withContext(Dispatchers.IO) {
         requireValid(newName)
-        guard {
-            DocumentsContract.renameDocument(resolver, entry.uri, newName)
-                ?: throw IOException("rename failed")
-        }
+        guard { backend(entry.volume).rename(entry, newName) }
     }
 
     suspend fun delete(entry: DocEntry): Unit = withContext(Dispatchers.IO) {
-        guard {
-            if (!DocumentsContract.deleteDocument(resolver, entry.uri)) throw IOException("delete failed")
-        }
+        guard { backend(entry.volume).delete(entry.volume, entry.documentId) }
     }
 
     /**
-     * Copies [source] (recursively for directories) into [destParentId].
-     * [onItem] is called with the display name of each file as it starts.
+     * Copies [source] (recursively for directories) into [destParentId], also
+     * across backends. [onItem] receives the name of each file as it starts.
      */
-    suspend fun copy(source: DocEntry, destTree: Uri, destParentId: String, onItem: (String) -> Unit): Unit =
+    suspend fun copy(source: DocEntry, destVolume: Volume, destParentId: String, onItem: (String) -> Unit): Unit =
         withContext(Dispatchers.IO) {
-            copyRecursive(source, destTree, destParentId, depth = 0, onItem = onItem)
+            copyRecursive(source, destVolume, destParentId, depth = 0, onItem = onItem)
         }
 
     /**
-     * Moves [source]. Uses the provider's atomic move when both ends live in the
-     * same tree; otherwise copies first and removes the source only on success.
+     * Moves [source]. Uses the backend's fast move inside one volume; otherwise
+     * copies first and removes the source only after the copy succeeded.
      */
     suspend fun move(
         source: DocEntry,
         sourceParentId: String,
-        destTree: Uri,
+        destVolume: Volume,
         destParentId: String,
         onItem: (String) -> Unit,
     ): Unit = withContext(Dispatchers.IO) {
-        if (source.treeUri == destTree && source.supports(Document.FLAG_SUPPORTS_MOVE)) {
+        if (source.volume == destVolume) {
+            onItem(source.name)
             val moved = try {
-                onItem(source.name)
-                DocumentsContract.moveDocument(
-                    resolver,
-                    source.uri,
-                    DocumentsContract.buildDocumentUriUsingTree(destTree, sourceParentId),
-                    DocumentsContract.buildDocumentUriUsingTree(destTree, destParentId),
-                ) != null
+                backend(source.volume).move(source, sourceParentId, destParentId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -177,13 +111,13 @@ class DocumentRepository(context: Context) {
             }
             if (moved) return@withContext
         }
-        copyRecursive(source, destTree, destParentId, depth = 0, onItem = onItem)
+        copyRecursive(source, destVolume, destParentId, depth = 0, onItem = onItem)
         delete(source)
     }
 
     private suspend fun copyRecursive(
         source: DocEntry,
-        destTree: Uri,
+        destVolume: Volume,
         destParentId: String,
         depth: Int,
         onItem: (String) -> Unit,
@@ -191,36 +125,29 @@ class DocumentRepository(context: Context) {
         coroutineContext.ensureActive()
         // A hostile provider could present an endless directory chain.
         if (depth > MAX_DEPTH) throw IOException("directory nesting too deep")
-        val destParent = DocumentsContract.buildDocumentUriUsingTree(destTree, destParentId)
-        // The source name is provider-controlled: never reuse it unchecked.
+        val from = backend(source.volume)
+        val to = backend(destVolume)
+        // The source name is untrusted: never reuse it unchecked.
         val safeName = NameValidator.sanitize(source.name)
 
         if (source.isDirectory) {
-            val newDir = guard {
-                DocumentsContract.createDocument(resolver, destParent, Document.MIME_TYPE_DIR, safeName)
-                    ?: throw IOException("create failed")
-            }
-            val newDirId = guard { DocumentsContract.getDocumentId(newDir) }
-            // Snapshot the children before writing, so copying a folder into a
-            // sibling can never start consuming its own output.
-            val children = list(source.treeUri, source.documentId, showHidden = true)
-            for (child in children) copyRecursive(child, destTree, newDirId, depth + 1, onItem)
+            // Snapshot the children before creating the copy, so that duplicating a
+            // folder next to itself can never start consuming its own output.
+            val children = guard { from.list(source.volume, source.documentId, showHidden = true) }
+            val newDirId = guard { to.create(destVolume, destParentId, safeName, OCTET_STREAM, directory = true) }
+            for (child in children) copyRecursive(child, destVolume, newDirId, depth + 1, onItem)
             return
         }
 
         if (source.isVirtual) throw IOException("virtual documents cannot be copied")
         onItem(source.name)
-        val target = guard {
-            DocumentsContract.createDocument(resolver, destParent, source.mimeType.ifBlank { OCTET_STREAM }, safeName)
-                ?: throw IOException("create failed")
-        }
+        val mime = source.mimeType.ifBlank { OCTET_STREAM }
+        val targetId = guard { to.create(destVolume, destParentId, safeName, mime, directory = false) }
         try {
             guard {
-                val pfd = resolver.openFileDescriptor(target, "w") ?: throw IOException("open failed")
-                pfd.use {
+                to.openOutput(destVolume, targetId).use { pfd ->
                     FileOutputStream(pfd.fileDescriptor).use { out ->
-                        val input = resolver.openInputStream(source.uri) ?: throw IOException("open failed")
-                        input.use {
+                        from.openInput(source).use { input ->
                             val buffer = ByteArray(BUFFER_SIZE)
                             while (true) {
                                 coroutineContext.ensureActive()
@@ -230,8 +157,8 @@ class DocumentRepository(context: Context) {
                             }
                         }
                         out.flush()
-                        // Durability: make sure the bytes are on stable storage before a
-                        // move deletes the original. Pipe-backed providers cannot sync.
+                        // Durability: the bytes must be on stable storage before a move
+                        // deletes the original. Pipe-backed providers cannot sync.
                         try {
                             pfd.fileDescriptor.sync()
                         } catch (e: IOException) {
@@ -243,7 +170,7 @@ class DocumentRepository(context: Context) {
         } catch (e: Throwable) {
             // Never leave a truncated file behind that looks like a finished copy.
             try {
-                DocumentsContract.deleteDocument(resolver, target)
+                to.delete(destVolume, targetId)
             } catch (cleanup: Exception) {
                 // Nothing more we can do.
             }
@@ -251,15 +178,14 @@ class DocumentRepository(context: Context) {
         }
     }
 
-    // --------------------------------------------------------------- hashing
+    // ------------------------------------------------------- hashing, sharing
 
-    /** Streams the document through SHA-256 and returns the lowercase hex digest. */
+    /** Streams the file through SHA-256 and returns the lowercase hex digest. */
     suspend fun sha256(entry: DocEntry): String = withContext(Dispatchers.IO) {
         if (entry.isDirectory || entry.isVirtual) throw IOException("not a regular file")
         guard {
             val digest = MessageDigest.getInstance("SHA-256")
-            val input = resolver.openInputStream(entry.uri) ?: throw IOException("open failed")
-            input.use {
+            backend(entry.volume).openInput(entry).use { input ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
                     coroutineContext.ensureActive()
@@ -272,6 +198,12 @@ class DocumentRepository(context: Context) {
         }
     }
 
+    /** content:// URI for handing exactly this file to another app. */
+    fun shareUri(entry: DocEntry): Uri {
+        if (entry.isDirectory || entry.isVirtual) throw IOException("not a regular file")
+        return guard { backend(entry.volume).shareUri(entry) }
+    }
+
     // --------------------------------------------------------------- helpers
 
     private fun requireValid(name: String) {
@@ -279,10 +211,8 @@ class DocumentRepository(context: Context) {
     }
 
     /**
-     * Providers run in other processes and can make our call throw anything
-     * (SecurityException, IllegalArgumentException, NullPointerException, ...).
-     * Collapse all of it into IOException so callers have exactly one failure
-     * path and a misbehaving provider can never crash the app.
+     * Collapses every failure into IOException, so callers have exactly one
+     * failure path and a misbehaving provider can never crash the app.
      */
     private inline fun <T> guard(block: () -> T): T = try {
         block()
@@ -295,19 +225,6 @@ class DocumentRepository(context: Context) {
     }
 
     private companion object {
-        const val RW_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        const val OCTET_STREAM = "application/octet-stream"
-        const val MAX_ENTRIES = 50_000
-        const val MAX_DEPTH = 64
         const val BUFFER_SIZE = 64 * 1024
-
-        val PROJECTION = arrayOf(
-            Document.COLUMN_DOCUMENT_ID,
-            Document.COLUMN_DISPLAY_NAME,
-            Document.COLUMN_MIME_TYPE,
-            Document.COLUMN_SIZE,
-            Document.COLUMN_LAST_MODIFIED,
-            Document.COLUMN_FLAGS,
-        )
     }
 }

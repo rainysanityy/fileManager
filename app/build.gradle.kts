@@ -100,6 +100,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.activity:activity-compose:1.13.1")
+    // FileProvider only. Already present transitively; declared because it is used directly.
+    implementation("androidx.core:core:1.16.0")
 
     testImplementation("junit:junit:4.13.2")
 }

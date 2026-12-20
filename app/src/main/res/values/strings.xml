@@ -16,9 +16,10 @@
     <string name="posture_active">Active</string>
     <string name="posture_inactive">Inactive</string>
 
-    <string name="home_subtitle">No network · no broad storage access</string>
+    <string name="home_subtitle_scoped">No network · granted folders only</string>
+    <string name="home_subtitle_full">No network · all files access active</string>
     <string name="home_grant_folder">Grant folder</string>
-    <string name="home_granted_header">Granted folders</string>
+    <string name="home_granted_header">Storage and granted folders</string>
     <string name="home_empty">No folder granted yet. This app only sees the folders you explicitly hand to it.</string>
     <string name="root_read_only">Read-only</string>
 
@@ -103,4 +104,10 @@
     <string name="settings_hidden_summary">Include entries whose name starts with a dot.</string>
     <string name="settings_dynamic">Dynamic colour</string>
     <string name="settings_dynamic_summary">Take the palette from the wallpaper.</string>
+
+    <string name="allfiles_title">All files access</string>
+    <string name="allfiles_body">Needed to replace the system file manager. The app can then read and change everything in shared storage. Without it, the app only sees folders you grant. You can switch it off again in the system settings at any time.</string>
+    <string name="allfiles_grant">Open system setting</string>
+    <string name="allfiles_manage">Manage all files access</string>
+    <string name="root_full_access">All files access</string>
 </resources>

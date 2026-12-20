@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared storage volumes only (/storage/...). App-private directories are not shareable. -->
+<paths>
+    <root-path name="storage" path="storage/" />
+</paths>

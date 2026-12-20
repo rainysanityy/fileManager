@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
-import app.securefiles.data.DocEntry
+import android.net.Uri
 
 /**
  * Handing a document to another app.
@@ -17,20 +17,22 @@ object SafeIntents {
 
     private const val FALLBACK_MIME = "application/octet-stream"
 
-    fun view(activity: Activity, entry: DocEntry): Boolean {
+    fun view(activity: Activity, uri: Uri, mimeType: String): Boolean {
+        if (uri.scheme != "content") return false
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(entry.uri, entry.mimeType.ifBlank { FALLBACK_MIME })
-            clipData = ClipData.newRawUri(null, entry.uri)
+            setDataAndType(uri, mimeType.ifBlank { FALLBACK_MIME })
+            clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return start(activity, intent)
     }
 
-    fun share(activity: Activity, entry: DocEntry): Boolean {
+    fun share(activity: Activity, uri: Uri, mimeType: String): Boolean {
+        if (uri.scheme != "content") return false
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = entry.mimeType.ifBlank { FALLBACK_MIME }
-            putExtra(Intent.EXTRA_STREAM, entry.uri)
-            clipData = ClipData.newRawUri(null, entry.uri)
+            type = mimeType.ifBlank { FALLBACK_MIME }
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return start(activity, intent)

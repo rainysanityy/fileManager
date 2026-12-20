@@ -1,28 +1,37 @@
 package app.securefiles.data
 
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 
-/** A directory tree the user explicitly granted through the system picker. */
+/** Where an entry lives. Decides which backend handles it. */
+sealed interface Volume {
+    /** A directory tree granted through the system picker (Storage Access Framework). */
+    data class Saf(val treeUri: Uri) : Volume
+
+    /** A whole storage volume, reachable only with the opt-in "all files access". */
+    data class Local(val rootPath: String) : Volume
+}
+
+/** A browsable starting point shown on the home screen. */
 data class RootEntry(
-    val treeUri: Uri,
+    val volume: Volume,
     val rootDocumentId: String,
     val name: String,
-    /** Authority of the backing DocumentsProvider, shown to the user for transparency. */
-    val authority: String,
+    /** Provider authority (SAF) or mount path (local), shown for transparency. */
+    val detail: String,
     val writable: Boolean,
 )
 
 /**
- * One document inside a granted tree.
+ * One file or directory.
  *
- * Every field originates from a DocumentsProvider, i.e. from another app, and
- * must be treated as untrusted input: it is only ever displayed or handed back
- * to the same provider, never interpreted as a file system path.
+ * For SAF volumes every field originates from a DocumentsProvider, i.e. from
+ * another app, and [documentId] is an opaque token. For local volumes
+ * [documentId] is a canonical absolute path that is re-validated against the
+ * volume root on every use (see PathGuard). In both cases names are untrusted.
  */
 data class DocEntry(
-    val treeUri: Uri,
+    val volume: Volume,
     val documentId: String,
     val name: String,
     val mimeType: String,
@@ -32,7 +41,6 @@ data class DocEntry(
 ) {
     val isDirectory: Boolean get() = mimeType == Document.MIME_TYPE_DIR
     val isVirtual: Boolean get() = flags and Document.FLAG_VIRTUAL_DOCUMENT != 0
-    val uri: Uri get() = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
 
     fun supports(flag: Int): Boolean = flags and flag != 0
 }

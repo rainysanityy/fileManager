@@ -12,6 +12,7 @@ import app.securefiles.data.DocEntry
 import app.securefiles.data.DocumentRepository
 import app.securefiles.data.RootEntry
 import app.securefiles.data.SettingsStore
+import app.securefiles.data.Volume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,7 +28,7 @@ data class Crumb(val documentId: String, val name: String)
 /** Items waiting to be pasted, together with where they came from. */
 data class PendingPaste(
     val items: List<DocEntry>,
-    val sourceTree: Uri,
+    val sourceVolume: Volume,
     val sourceParentId: String,
     val move: Boolean,
 )
@@ -51,7 +52,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     var roots by mutableStateOf<List<RootEntry>>(emptyList())
         private set
 
-    var currentTree by mutableStateOf<Uri?>(null)
+    /** True while the user has granted "all files access" in the system settings. */
+    var allFilesAccess by mutableStateOf(repo.hasAllFilesAccess())
+        private set
+
+    var currentVolume by mutableStateOf<Volume?>(null)
         private set
     var crumbs by mutableStateOf<List<Crumb>>(emptyList())
         private set
@@ -105,6 +110,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     // ----------------------------------------------------------------- roots
 
     fun refreshRoots() {
+        allFilesAccess = repo.hasAllFilesAccess()
         viewModelScope.launch { roots = repo.roots() }
     }
 
@@ -117,8 +123,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun revokeRoot(root: RootEntry) {
-        repo.releaseRoot(root.treeUri)
-        if (pendingPaste?.sourceTree == root.treeUri) pendingPaste = null
+        repo.releaseRoot(root.volume)
+        if (pendingPaste?.sourceVolume == root.volume) pendingPaste = null
         refreshRoots()
         notify(R.string.msg_access_revoked, root.name)
     }
@@ -130,7 +136,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openRoot(root: RootEntry) {
-        currentTree = root.treeUri
+        currentVolume = root.volume
         crumbs = listOf(Crumb(root.rootDocumentId, root.name))
         screen = Screen.BROWSER
         reload()
@@ -159,7 +165,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             }
             else -> {
                 screen = Screen.HOME
-                currentTree = null
+                currentVolume = null
                 crumbs = emptyList()
                 entries = emptyList()
                 refreshRoots()
@@ -168,7 +174,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reload() {
-        val tree = currentTree ?: return
+        val tree = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         selection = emptySet()
         loadJob?.cancel()
@@ -201,7 +207,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------ operations
 
     fun create(name: String, directory: Boolean) {
-        val tree = currentTree ?: return
+        val tree = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         runOperation(text(R.string.busy_creating), failure = R.string.msg_create_failed) {
             repo.create(tree, parent.documentId, name, directory)
@@ -226,7 +232,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stageSelection(move: Boolean) {
-        val tree = currentTree ?: return
+        val tree = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         val items = selectedEntries()
         if (items.isEmpty()) return
@@ -240,9 +246,9 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun paste() {
         val paste = pendingPaste ?: return
-        val tree = currentTree ?: return
+        val tree = currentVolume ?: return
         val dest = crumbs.lastOrNull() ?: return
-        val sameTree = paste.sourceTree == tree
+        val sameTree = paste.sourceVolume == tree
 
         // A directory must never be copied or moved into itself or one of its
         // descendants. Document IDs are opaque, so this is decided from the
@@ -289,6 +295,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reportOpenFailed() = notify(R.string.msg_no_app)
+
+    /** content:// URI for handing one file to another app, or null if it cannot be shared. */
+    fun shareUri(entry: DocEntry): Uri? = try {
+        repo.shareUri(entry)
+    } catch (e: IOException) {
+        null
+    }
 
     /** Runs one long operation at a time, with progress, cancellation and uniform error reporting. */
     private fun runOperation(

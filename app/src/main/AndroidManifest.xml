@@ -6,11 +6,18 @@
         Permission policy
         =================
         * No INTERNET permission: the app is physically unable to exfiltrate data.
-        * No READ/WRITE/MANAGE_EXTERNAL_STORAGE: all file access goes through the
-          Storage Access Framework, so the user grants individual directory trees
-          and can revoke each one. This composes cleanly with Storage Scopes.
-        * The two permissions below are "normal" level and grant no data access.
+        * By default all file access goes through the Storage Access Framework:
+          the user grants individual directory trees and can revoke each one.
+        * MANAGE_EXTERNAL_STORAGE is declared so the app can replace the system
+          file manager, but declaring it grants nothing. The user has to switch
+          it on in the system settings ("All files access") and can switch it
+          off again at any time; until then the app sees granted folders only.
+          On GrapheneOS, Storage Scopes can be enabled instead of granting it.
+        * The other two permissions are "normal" level and grant no data access.
     -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
@@ -31,8 +38,8 @@
 
         <!--
             The launcher activity is the only exported component: no services,
-            no receivers, and only the non-exported AndroidX init provider. The IPC
-            attack surface is therefore MAIN/LAUNCHER and nothing else.
+            no receivers, and two non-exported providers (AndroidX init, FileProvider).
+            The IPC attack surface is therefore MAIN/LAUNCHER and nothing else.
         -->
         <activity
             android:name=".MainActivity"
@@ -43,6 +50,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Used solely to hand a single file to another app as a content:// URI
+            with a one-shot read grant. Not exported: no app can query it unless
+            this app explicitly granted it that one URI.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!--
             AndroidX merges an exported receiver (guarded by DUMP) for installing
