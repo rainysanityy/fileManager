@@ -30,8 +30,9 @@
         tools:targetApi="36">
 
         <!--
-            The launcher activity is the only component. There are no services,
-            receivers or providers, hence no IPC attack surface beyond MAIN/LAUNCHER.
+            The launcher activity is the only exported component: no services,
+            no receivers, and only the non-exported AndroidX init provider. The IPC
+            attack surface is therefore MAIN/LAUNCHER and nothing else.
         -->
         <activity
             android:name=".MainActivity"
@@ -42,5 +43,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            AndroidX merges an exported receiver (guarded by DUMP) for installing
+            baseline profiles over adb. Not needed here, so it is removed.
+        -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
     </application>
 </manifest>
