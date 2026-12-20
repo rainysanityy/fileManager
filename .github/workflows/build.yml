@@ -31,11 +31,10 @@ jobs:
         id: build
         run: |
           set +e
-          ./gradlew --no-daemon --continue --console=plain --no-configuration-cache --no-build-cache --rerun-tasks \
-            --write-verification-metadata sha256 \
+          # Dependencies are checked against gradle/verification-metadata.xml (SHA-256).
+          ./gradlew --no-daemon --continue --console=plain \
             testDebugUnitTest lintDebug assembleRelease > build.log 2>&1
           echo "exit=$?" >> "$GITHUB_OUTPUT"
-          sha256sum ~/.gradle/wrapper/dists/*/*/*.zip > gradle-dist.sha256 || true
           tail -n 80 build.log
 
       - name: Sign release APK
@@ -80,7 +79,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/out"
-          for f in build.log signing.txt apk-gate.txt gradle-dist.sha256 gradle/verification-metadata.xml \
+          for f in build.log signing.txt apk-gate.txt \
                    SecureFiles.apk SecureFiles.apk.sha256 \
                    app/build/reports/lint-results-debug.txt; do
             if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/out/"; fi
