@@ -25,9 +25,14 @@ object AppLock {
         return manager.canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    fun authenticate(activity: Activity, title: String, onSuccess: () -> Unit, onFailure: () -> Unit = {}) {
+    /**
+     * [onFailure] receives true when the attempt should count against the
+     * user (cancelled or locked out by the system), false when the prompt
+     * merely went away (app left the foreground, hardware unavailable).
+     */
+    fun authenticate(activity: Activity, title: String, onSuccess: () -> Unit, onFailure: (Boolean) -> Unit = {}) {
         if (!isAvailable(activity)) {
-            onFailure()
+            onFailure(false)
             return
         }
         val prompt = BiometricPrompt.Builder(activity)
@@ -40,7 +45,11 @@ object AppLock {
             activity.mainExecutor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onFailure()
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onFailure(
+                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                        errorCode == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT ||
+                        errorCode == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT,
+                )
             },
         )
     }

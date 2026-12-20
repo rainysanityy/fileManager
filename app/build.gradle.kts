@@ -21,6 +21,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -105,4 +106,10 @@ dependencies {
     implementation("androidx.core:core:1.16.0")
 
     testImplementation("junit:junit:4.13.2")
+
+    // UI tests on an emulator (debug build only; nothing of this ships in the release APK).
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

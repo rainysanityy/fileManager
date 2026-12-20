@@ -60,6 +60,8 @@ fun SettingsScreen(
     lockAvailable: Boolean,
     onToggleLock: (Boolean) -> Unit,
     onManageAllFiles: () -> Unit,
+    onOpenVault: () -> Unit,
+    onSetUpVault: () -> Unit,
     versionName: String,
     signingFingerprint: String,
 ) {
@@ -187,6 +189,34 @@ fun SettingsScreen(
                 }
             }
 
+            SectionHeader(stringResource(R.string.vault_title))
+            SwitchRow(
+                index = 0,
+                count = 2,
+                title = stringResource(R.string.settings_hide_vault),
+                summary = stringResource(R.string.settings_hide_vault_summary),
+                checked = settings.hideVault,
+                onChange = { on -> vm.settings.update { it.copy(hideVault = on) } },
+            )
+            Segment(index = 1, count = 2) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(
+                            when {
+                                vm.vaultUnlocked -> R.string.vault_state_open
+                                vm.vaultInitialized -> R.string.vault_state_locked
+                                else -> R.string.vault_state_new
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = onOpenVault, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(R.string.vault_open))
+                    }
+                }
+            }
+
             SectionHeader(stringResource(R.string.settings_display))
             SwitchRow(
                 index = 0,
@@ -264,6 +294,10 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(32.dp))
         }
+    }
+
+    if (vm.vaultSetupPrompt) {
+        VaultSetupDialog(onDismiss = vm::dismissVaultSetup, onConfirm = onSetUpVault)
     }
 }
 

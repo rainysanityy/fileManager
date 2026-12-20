@@ -199,8 +199,8 @@
     <string name="zip_extract_here">Unpack here</string>
     <string name="zip_open_with">Open with another app</string>
 
-    <string name="share_meta_title">Share image</string>
-    <string name="share_meta_body">Photos can carry the location, time and device they were taken with. You can share a copy without this information; the picture itself stays unchanged.</string>
+    <string name="share_meta_title">Share images</string>
+    <string name="share_meta_body">Photos can carry the location, time and device they were taken with. You can share copies without this information; the pictures themselves stay unchanged.</string>
     <string name="share_meta_remove">Share without metadata</string>
     <string name="share_meta_keep">Share as is</string>
 
@@ -230,4 +230,15 @@
     </plurals>
     <string name="info_vault_t">Encrypted vault</string>
     <string name="info_vault_b">Vault files and their names are encrypted with AES-256-GCM. The key is protected by the device\'s secure hardware and needs your authentication. Opening a vault file makes a decrypted copy in the app\'s private cache, which is removed when you return.</string>
+
+    <string name="notification_channel">File operations</string>
+    <string name="notification_working">Working…</string>
+    <string name="settings_hide_vault">Hide vault from the start page</string>
+    <string name="settings_hide_vault_summary">The vault no longer appears on the start page and is opened only from here.</string>
+    <string name="vault_open">Open vault</string>
+    <string name="lockout_wait">Too many attempts. Try again in %1$d s.</string>
+    <plurals name="lock_wait">
+        <item quantity="one">Too many attempts. Wait %1$d second.</item>
+        <item quantity="other">Too many attempts. Wait %1$d seconds.</item>
+    </plurals>
 </resources>

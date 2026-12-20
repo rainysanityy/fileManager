@@ -1,10 +1,12 @@
 package app.securefiles
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -25,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
 import app.securefiles.security.AppLock
+import app.securefiles.security.AuthThrottle
 import app.securefiles.security.SafeIntents
 import app.securefiles.security.WindowHardening
 import app.securefiles.ui.BrowserScreen
@@ -51,6 +54,11 @@ class MainActivity : ComponentActivity() {
     private val pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.onTreePicked(uri)
     }
+
+    // Only used to show the progress notification of background operations.
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    private val throttle by lazy { AuthThrottle(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,13 +90,16 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 vm.handOvers.collect(::handOver)
             }
+            LaunchedEffect(Unit) {
+                vm.backgroundStarted.collect { askForNotificationsOnce() }
+            }
 
             SecureFilesTheme(dynamicColor = settings.dynamicColor) {
                 IncognitoKeyboard(enabled = settings.incognitoKeyboard) {
                     if (vm.locked) {
                         // Nothing below the lock screen is composed, so no file name
                         // is ever laid out while the app is locked.
-                        LockScreen(onUnlock = ::unlock)
+                        LockScreen(onUnlock = ::unlock, remainingLockout = throttle::remainingMillis)
                     } else {
                         val snackbar = remember { SnackbarHostState() }
                         LaunchedEffect(Unit) {
@@ -122,6 +133,8 @@ class MainActivity : ComponentActivity() {
                                     lockAvailable = AppLock.isAvailable(this@MainActivity),
                                     onToggleLock = ::toggleLock,
                                     onManageAllFiles = ::openAllFilesSettings,
+                                    onOpenVault = ::openVault,
+                                    onSetUpVault = ::authenticateForVault,
                                     versionName = versionName,
                                     signingFingerprint = signingFingerprint,
                                 )
@@ -190,9 +203,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handOver(request: HandOver) {
         val started = if (request.share) {
-            SafeIntents.share(this, request.uri, request.mimeType)
+            SafeIntents.shareAll(this, request.uris, request.mimeType)
         } else {
-            SafeIntents.view(this, request.uri, request.mimeType)
+            SafeIntents.view(this, request.uris.first(), request.mimeType)
         }
         if (!started) vm.reportOpenFailed()
     }
@@ -212,6 +225,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The notification permission is asked for once, the first time a background operation starts. */
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || vm.settings.state.notificationsAsked) return
+        vm.settings.update { it.copy(notificationsAsked = true) }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /**
+     * Every unlock prompt goes through here. Cancelled or system-locked attempts
+     * are counted; after three in a row a growing wait is enforced before the
+     * next prompt may be shown.
+     */
+    private fun authenticate(title: String, onSuccess: () -> Unit) {
+        val wait = throttle.remainingMillis()
+        if (wait > 0) {
+            vm.reportLockout(wait)
+            return
+        }
+        AppLock.authenticate(
+            activity = this,
+            title = title,
+            onSuccess = {
+                throttle.recordSuccess()
+                onSuccess()
+            },
+            onFailure = { counts -> if (counts) throttle.recordFailure() },
+        )
+    }
+
     // ----------------------------------------------------------------- vault
 
     private fun openVault() {
@@ -227,7 +271,7 @@ class MainActivity : ComponentActivity() {
     /** The keystore releases the vault key only for a short time after this prompt succeeded. */
     private fun authenticateForVault() {
         vm.dismissVaultSetup()
-        AppLock.authenticate(this, getString(R.string.vault_prompt_title), onSuccess = vm::unlockVault)
+        authenticate(getString(R.string.vault_prompt_title), onSuccess = vm::unlockVault)
     }
 
     // -------------------------------------------------------------- app lock
@@ -250,15 +294,11 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        AppLock.authenticate(this, getString(R.string.lock_prompt_title), onSuccess = vm::unlock)
+        authenticate(getString(R.string.lock_prompt_title), onSuccess = vm::unlock)
     }
 
     /** Both enabling and disabling the lock require a successful authentication. */
     private fun toggleLock(enable: Boolean) {
-        AppLock.authenticate(
-            activity = this,
-            title = getString(R.string.lock_prompt_title),
-            onSuccess = { vm.settings.update { it.copy(appLock = enable) } },
-        )
+        authenticate(getString(R.string.lock_prompt_title)) { vm.settings.update { it.copy(appLock = enable) } }
     }
 }

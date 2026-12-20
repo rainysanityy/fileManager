@@ -27,18 +27,30 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.securefiles.R
+import kotlinx.coroutines.delay
+
+private fun secondsOf(millis: Long): Int = ((millis + 999) / 1000).toInt()
 
 @Composable
-fun LockScreen(onUnlock: () -> Unit) {
+fun LockScreen(onUnlock: () -> Unit, remainingLockout: () -> Long) {
+    // Seconds left of an enforced wait after repeated failed attempts; 0 when free.
+    val waitSeconds by produceState(initialValue = secondsOf(remainingLockout())) {
+        while (true) {
+            value = secondsOf(remainingLockout())
+            delay(1_000)
+        }
+    }
     // Ask straight away; the button is the retry path after a cancelled prompt.
-    LaunchedEffect(Unit) { onUnlock() }
+    LaunchedEffect(Unit) { if (remainingLockout() == 0L) onUnlock() }
 
     // The cookie behind the lock turns slowly; only the shape rotates, not the icon.
     val transition = rememberInfiniteTransition(label = "lock")
@@ -77,13 +89,18 @@ fun LockScreen(onUnlock: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.lock_body),
+                text = if (waitSeconds > 0) {
+                    pluralStringResource(R.plurals.lock_wait, waitSeconds, waitSeconds)
+                } else {
+                    stringResource(R.string.lock_body)
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(32.dp))
             Button(
                 onClick = onUnlock,
+                enabled = waitSeconds == 0,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.height(56.dp),
             ) {

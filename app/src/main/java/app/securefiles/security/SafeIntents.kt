@@ -38,6 +38,21 @@ object SafeIntents {
         return start(activity, intent)
     }
 
+    /** Shares several files at once; every URI gets its own one-shot read grant. */
+    fun shareAll(activity: Activity, uris: List<Uri>, mimeType: String): Boolean {
+        if (uris.isEmpty() || uris.any { it.scheme != "content" }) return false
+        if (uris.size == 1) return share(activity, uris[0], mimeType)
+        val clip = ClipData.newRawUri(null, uris[0])
+        for (uri in uris.drop(1)) clip.addItem(ClipData.Item(uri))
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mimeType.ifBlank { FALLBACK_MIME }
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            clipData = clip
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return start(activity, intent)
+    }
+
     private fun start(activity: Activity, intent: Intent): Boolean = try {
         activity.startActivity(Intent.createChooser(intent, null))
         true

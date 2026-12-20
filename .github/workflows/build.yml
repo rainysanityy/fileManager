@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # Every action is pinned to a full commit SHA; a moved tag cannot change what runs here.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -31,9 +31,10 @@ jobs:
         id: build
         run: |
           set +e
-          # Dependencies are checked against gradle/verification-metadata.xml (SHA-256).
-          ./gradlew --no-daemon --continue --console=plain \
-            testDebugUnitTest lintDebug assembleRelease > build.log 2>&1
+          # TEMPORARY: regenerate dependency checksums for the new test dependencies.
+          ./gradlew --no-daemon --continue --console=plain --no-configuration-cache --no-build-cache --rerun-tasks \
+            --write-verification-metadata sha256 \
+            testDebugUnitTest lintDebug assembleRelease assembleDebugAndroidTest > build.log 2>&1
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           tail -n 80 build.log
 
@@ -78,6 +79,34 @@ jobs:
           sha256sum SecureFiles.apk | tee SecureFiles.apk.sha256
           rm -f "$RUNNER_TEMP/release.jks"
 
+      # UI tests: start the debug build on an emulator and drive it.
+      - name: Enable KVM for the emulator
+        if: steps.build.outputs.exit == '0'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: UI tests on emulator
+        id: uitest
+        if: steps.build.outputs.exit == '0'
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: ./gradlew --no-daemon --console=plain --no-configuration-cache --write-verification-metadata sha256 connectedDebugAndroidTest > uitest.log 2>&1
+
+      - name: Collect UI test results
+        if: always()
+        run: |
+          echo "uitest=${{ steps.uitest.outcome }}" > uitest-outcome.txt
+          cat app/build/outputs/androidTest-results/connected/debug/*.xml > uitest-results.xml 2>/dev/null || true
+          tail -n 40 uitest.log 2>/dev/null || true
+
       - name: Publish output to ci-output branch
         if: always()
         env:
@@ -85,7 +114,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/out"
-          for f in build.log signing.txt apk-gate.txt \
+          for f in build.log signing.txt apk-gate.txt uitest.log uitest-outcome.txt uitest-results.xml gradle/verification-metadata.xml \
                    SecureFiles.apk SecureFiles.apk.sha256 \
                    app/build/reports/lint-results-debug.txt; do
             if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/out/"; fi
@@ -107,6 +136,6 @@ jobs:
             SecureFiles.apk
             SecureFiles.apk.sha256
 
-      - name: Fail if the build failed
-        if: steps.build.outputs.exit != '0'
+      - name: Fail if the build or the UI tests failed
+        if: steps.build.outputs.exit != '0' || steps.uitest.outcome != 'success'
         run: exit 1

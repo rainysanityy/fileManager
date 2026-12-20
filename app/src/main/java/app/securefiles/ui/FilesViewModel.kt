@@ -20,7 +20,6 @@ import app.securefiles.security.MetadataStripper
 import app.securefiles.security.NameValidator
 import app.securefiles.security.TypeSniffer
 import app.securefiles.security.VaultKeystore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,8 +41,6 @@ data class PendingPaste(
     val move: Boolean,
 )
 
-data class Busy(val title: String, val detail: String)
-
 data class HashResult(val name: String, val sha256: String)
 
 /** A decision the user has to take before a file is opened or shared. */
@@ -64,12 +61,20 @@ sealed interface OpenPrompt {
     /** Zip archive: unpack here or open with another app. */
     data class Zip(override val entry: DocEntry) : OpenPrompt
 
-    /** Image that carries removable metadata: share with or without it. */
-    data class ShareImage(override val entry: DocEntry, val kind: TypeSniffer.Kind) : OpenPrompt
+    /**
+     * The files to share include images with removable metadata: share with or
+     * without it. [kinds] maps the document ID of each such image to its type.
+     */
+    data class ShareImages(
+        val entries: List<DocEntry>,
+        val kinds: Map<String, TypeSniffer.Kind>,
+    ) : OpenPrompt {
+        override val entry: DocEntry get() = entries.first()
+    }
 }
 
-/** A file ready to be handed to another app. */
-data class HandOver(val uri: Uri, val mimeType: String, val share: Boolean)
+/** Files ready to be handed to another app. */
+data class HandOver(val uris: List<Uri>, val mimeType: String, val share: Boolean)
 
 class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -135,8 +140,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var pendingPaste by mutableStateOf<PendingPaste?>(null)
         private set
-    var busy by mutableStateOf<Busy?>(null)
-        private set
+    val busy: Busy? get() = OperationCenter.busy
     var hashResult by mutableStateOf<HashResult?>(null)
         private set
     var openPrompt by mutableStateOf<OpenPrompt?>(null)
@@ -148,8 +152,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     private val _handOvers = MutableSharedFlow<HandOver>(extraBufferCapacity = 2)
     val handOvers: SharedFlow<HandOver> = _handOvers
 
+    /** Fired when an operation with a notification starts; the UI may ask for the permission. */
+    private val _backgroundStarted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val backgroundStarted: SharedFlow<Unit> = _backgroundStarted
+
     private var loadJob: Job? = null
-    private var operationJob: Job? = null
     private var lockVaultWhenIdle = false
 
     init {
@@ -162,7 +169,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         _messages.tryEmit(text(id, *args))
     }
 
-    val isBusy: Boolean get() = operationJob?.isActive == true
+    val isBusy: Boolean get() = OperationCenter.isActive
 
     // ------------------------------------------------------------------ lock
 
@@ -402,7 +409,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteSelected(permanently: Boolean) {
         val targets = selectedEntries()
         if (targets.isEmpty()) return
-        runOperation(text(R.string.busy_deleting), failure = R.string.msg_delete_failed) { progress ->
+        runOperation(text(R.string.busy_deleting), R.string.msg_delete_failed, background = true) { progress ->
             for (target in targets) {
                 progress(target.name)
                 if (!permanently && target.volume is Volume.Local) repo.trash(target) else repo.delete(target)
@@ -447,7 +454,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         val title = text(if (paste.move) R.string.busy_moving else R.string.busy_copying)
         val failure = if (paste.move) R.string.msg_move_failed else R.string.msg_copy_failed
         pendingPaste = null
-        runOperation(title, failure) { progress ->
+        runOperation(title, failure, background = true) { progress ->
             for (item in paste.items) {
                 if (paste.move) {
                     repo.move(item, paste.sourceParentId, volume, dest.documentId, progress)
@@ -469,9 +476,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         hashResult = null
     }
 
-    fun cancelOperation() {
-        operationJob?.cancel()
-    }
+    fun cancelOperation() = OperationCenter.cancel()
 
     fun reportOpenFailed() = notify(R.string.msg_no_app)
 
@@ -501,15 +506,28 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Entry point for sharing. Images with removable metadata ask first; nothing is stripped unasked. */
-    fun requestShare(entry: DocEntry) {
+    fun reportLockout(remainingMillis: Long) =
+        notify(R.string.lockout_wait, ((remainingMillis + 999) / 1000).toInt())
+
+    /**
+     * Entry point for sharing one or several files (folders are left out). If
+     * images with removable metadata are among them the user is asked first;
+     * nothing is stripped unasked.
+     */
+    fun requestShare(selected: List<DocEntry>) {
+        val files = selected.filter { !it.isDirectory && !it.isVirtual }.take(MAX_SHARED_FILES)
+        if (files.isEmpty()) return
         runOperation(text(R.string.busy_checking), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
-            progress(entry.name)
-            val kind = TypeSniffer.detect(repo.head(entry))
-            if (kind != null && MetadataStripper.supports(kind)) {
-                openPrompt = OpenPrompt.ShareImage(entry, kind)
+            val kinds = HashMap<String, TypeSniffer.Kind>()
+            for (file in files) {
+                progress(file.name)
+                val kind = TypeSniffer.detect(repo.head(file))
+                if (kind != null && MetadataStripper.supports(kind)) kinds[file.documentId] = kind
+            }
+            if (kinds.isNotEmpty()) {
+                openPrompt = OpenPrompt.ShareImages(files, kinds)
             } else {
-                emitHandOver(entry, share = true, strip = null)
+                emitShare(files, emptyMap(), progress)
             }
         }
     }
@@ -529,9 +547,27 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun confirmShare(removeMetadata: Boolean) {
-        val prompt = openPrompt as? OpenPrompt.ShareImage ?: return
+        val prompt = openPrompt as? OpenPrompt.ShareImages ?: return
         openPrompt = null
-        prepareHandOver(prompt.entry, share = true, strip = prompt.kind.takeIf { removeMetadata })
+        val strip = if (removeMetadata) prompt.kinds else emptyMap()
+        runOperation(text(R.string.busy_preparing), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
+            emitShare(prompt.entries, strip, progress)
+        }
+    }
+
+    private suspend fun emitShare(
+        files: List<DocEntry>,
+        strip: Map<String, TypeSniffer.Kind>,
+        progress: (String) -> Unit,
+    ) {
+        val uris = ArrayList<Uri>(files.size)
+        for (file in files) {
+            progress(file.name)
+            uris += repo.shareUri(file, strip[file.documentId])
+        }
+        // One concrete type if all files agree, otherwise the receiving apps decide.
+        val mimeType = files.map { it.mimeType }.distinct().singleOrNull() ?: "*/*"
+        _handOvers.tryEmit(HandOver(uris, mimeType, share = true))
     }
 
     fun extractHere() {
@@ -539,7 +575,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         val volume = currentVolume ?: return
         val dest = crumbs.lastOrNull() ?: return
         openPrompt = null
-        runOperation(text(R.string.busy_extracting), failure = R.string.msg_extract_failed) { progress ->
+        runOperation(text(R.string.busy_extracting), R.string.msg_extract_failed, background = true) { progress ->
             repo.extractZip(prompt.entry, volume, dest.documentId, progress)
         }
     }
@@ -562,7 +598,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         strip: TypeSniffer.Kind?,
         mimeType: String? = null,
     ) {
-        _handOvers.tryEmit(HandOver(repo.shareUri(entry, strip), mimeType ?: entry.mimeType, share))
+        _handOvers.tryEmit(HandOver(listOf(repo.shareUri(entry, strip)), mimeType ?: entry.mimeType, share))
     }
 
     /** Deletes decrypted or stripped copies left over from earlier hand-overs. */
@@ -582,13 +618,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun emptyTrash() {
         val items = trashItems
-        trashOperation(R.string.busy_deleting, R.string.msg_delete_failed) {
+        trashOperation(R.string.busy_deleting, R.string.msg_delete_failed, background = true) {
             for (item in items) repo.purge(item)
         }
     }
 
-    private fun trashOperation(title: Int, failure: Int, block: suspend () -> Unit) {
-        runOperation(text(title), failure, reloadAfter = false) {
+    private fun trashOperation(title: Int, failure: Int, background: Boolean = false, block: suspend () -> Unit) {
+        runOperation(text(title), failure, reloadAfter = false, background = background) {
             try {
                 block()
             } finally {
@@ -599,37 +635,44 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     // --------------------------------------------------------------- plumbing
 
-    /** Runs one long operation at a time, with progress, cancellation and uniform error reporting. */
+    /**
+     * Runs one long operation at a time, with progress, cancellation and uniform
+     * error reporting. [background] operations survive leaving the app and show
+     * a notification while they run.
+     */
     private fun runOperation(
         title: String,
         failure: Int,
         reloadAfter: Boolean = true,
+        background: Boolean = false,
         block: suspend (progress: (String) -> Unit) -> Unit,
     ) {
-        if (isBusy) return
-        selection = emptySet()
-        operationJob = viewModelScope.launch {
-            busy = Busy(title, "")
-            try {
-                block { name -> busy = Busy(title, name) }
-            } catch (e: CancellationException) {
-                notify(R.string.msg_cancelled)
-                throw e
-            } catch (e: IOException) {
-                notify(failure)
-            } finally {
-                busy = null
+        val started = OperationCenter.start(
+            context = getApplication(),
+            title = title,
+            background = background,
+            body = block,
+            onFinished = { outcome ->
+                when (outcome) {
+                    OperationCenter.Outcome.CANCELLED -> notify(R.string.msg_cancelled)
+                    OperationCenter.Outcome.FAILED -> notify(failure)
+                    OperationCenter.Outcome.DONE -> Unit
+                }
                 if (lockVaultWhenIdle) {
                     lockVaultNow()
                 } else if (reloadAfter) {
                     reload()
                 }
-            }
-        }
+            },
+        )
+        if (!started) return
+        selection = emptySet()
+        if (background) _backgroundStarted.tryEmit(Unit)
     }
 
     private companion object {
         const val MAX_QUERY_LENGTH = 128
+        const val MAX_SHARED_FILES = 100
         const val APK_MIME = "application/vnd.android.package-archive"
         const val TRASH_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
     }

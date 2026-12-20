@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,6 +52,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -74,6 +76,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -260,15 +263,16 @@ fun BrowserScreen(vm: FilesViewModel, snackbar: SnackbarHostState) {
                             IconButton(onClick = { nameDialog = NameDialogMode.RENAME }) {
                                 Icon(Icons.Filled.Edit, stringResource(R.string.action_rename))
                             }
-                            if (!single.isDirectory && !single.isVirtual) {
-                                IconButton(onClick = {
-                                    vm.requestShare(single)
-                                }) {
-                                    Icon(Icons.Filled.Share, stringResource(R.string.action_share))
-                                }
-                                IconButton(onClick = { vm.computeHash(single) }) {
-                                    Icon(Icons.Filled.Info, stringResource(R.string.action_hash))
-                                }
+                        }
+                        // Sharing works for any number of files; folders cannot be shared.
+                        if (selected.any { !it.isDirectory && !it.isVirtual }) {
+                            IconButton(onClick = { vm.requestShare(selected) }) {
+                                Icon(Icons.Filled.Share, stringResource(R.string.action_share))
+                            }
+                        }
+                        if (single != null && !single.isDirectory && !single.isVirtual) {
+                            IconButton(onClick = { vm.computeHash(single) }) {
+                                Icon(Icons.Filled.Info, stringResource(R.string.action_hash))
                             }
                         }
                         IconButton(onClick = { confirmDelete = true }) {
@@ -282,14 +286,22 @@ fun BrowserScreen(vm: FilesViewModel, snackbar: SnackbarHostState) {
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        val listState = rememberLazyListState()
+        // Pull down to reload. While reloading, the current list stays visible.
+        PullToRefreshBox(
+            isRefreshing = vm.loading && vm.entries.isNotEmpty(),
+            onRefresh = vm::reload,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
             when {
-                vm.loading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(96.dp))
+                vm.loading && vm.entries.isEmpty() ->
+                    LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(96.dp))
                 vm.loadFailed -> CenterMessage(stringResource(R.string.browser_load_failed))
                 vm.entries.isEmpty() -> CenterMessage(stringResource(R.string.browser_empty))
                 visible.isEmpty() -> CenterMessage(stringResource(R.string.search_no_results))
                 else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().testTag("entries"),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -312,6 +324,13 @@ fun BrowserScreen(vm: FilesViewModel, snackbar: SnackbarHostState) {
                         )
                     }
                 }
+            }
+            if (visible.isNotEmpty()) {
+                FastScrollbar(
+                    state = listState,
+                    itemCount = visible.size,
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = 140.dp),
+                )
             }
         }
     }

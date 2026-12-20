@@ -16,6 +16,10 @@ data class Settings(
     val autoLockMinutes: Int = 5,
     /** Ask the keyboard not to learn from or store what is typed in this app. */
     val incognitoKeyboard: Boolean = true,
+    /** Keep the vault off the start page; it is then opened from the settings. */
+    val hideVault: Boolean = false,
+    /** Whether the notification permission was requested already (it is asked once). */
+    val notificationsAsked: Boolean = false,
 )
 
 /** A handful of switches in app-private storage; excluded from every backup path by the manifest. */
@@ -36,6 +40,8 @@ class SettingsStore(context: Context) {
             hideFromRecents = prefs.getBoolean(KEY_RECENTS, defaults.hideFromRecents),
             autoLockMinutes = prefs.getInt(KEY_AUTO_LOCK, defaults.autoLockMinutes).coerceIn(0, 60),
             incognitoKeyboard = prefs.getBoolean(KEY_INCOGNITO, defaults.incognitoKeyboard),
+            hideVault = prefs.getBoolean(KEY_HIDE_VAULT, defaults.hideVault),
+            notificationsAsked = prefs.getBoolean(KEY_NOTIFICATIONS_ASKED, defaults.notificationsAsked),
         )
     }
 
@@ -49,6 +55,8 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_RECENTS, next.hideFromRecents)
             .putInt(KEY_AUTO_LOCK, next.autoLockMinutes)
             .putBoolean(KEY_INCOGNITO, next.incognitoKeyboard)
+            .putBoolean(KEY_HIDE_VAULT, next.hideVault)
+            .putBoolean(KEY_NOTIFICATIONS_ASKED, next.notificationsAsked)
             .apply()
         state = next
     }
@@ -61,5 +69,7 @@ class SettingsStore(context: Context) {
         const val KEY_RECENTS = "hide_from_recents"
         const val KEY_AUTO_LOCK = "auto_lock_minutes"
         const val KEY_INCOGNITO = "incognito_keyboard"
+        const val KEY_HIDE_VAULT = "hide_vault"
+        const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
     }
 }

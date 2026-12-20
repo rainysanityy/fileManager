@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -135,12 +136,15 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "tools") {
+            val showVault = !vm.settings.state.hideVault
+            val showTrash = vm.allFilesAccess
+            if (showVault || showTrash) item(key = "tools") {
                 Spacer(Modifier.height(12.dp))
-                val showTrash = vm.allFilesAccess
-                ToolRow(
+                // The vault row can be hidden in the settings; it is then opened from there.
+                if (showVault) ToolRow(
                     index = 0,
                     count = if (showTrash) 2 else 1,
+                    tag = "vault",
                     icon = Icons.Filled.Lock,
                     title = stringResource(R.string.vault_title),
                     summary = stringResource(
@@ -154,8 +158,9 @@ fun HomeScreen(
                 )
                 if (showTrash) {
                     ToolRow(
-                        index = 1,
-                        count = 2,
+                        index = if (showVault) 1 else 0,
+                        count = if (showVault) 2 else 1,
+                        tag = "trash",
                         icon = Icons.Filled.Delete,
                         title = stringResource(R.string.trash_title),
                         summary = pluralStringResource(R.plurals.trash_count, vm.trashItems.size, vm.trashItems.size),
@@ -212,6 +217,7 @@ fun HomeScreen(
 private fun ToolRow(
     index: Int,
     count: Int,
+    tag: String,
     icon: ImageVector,
     title: String,
     summary: String,
@@ -222,7 +228,12 @@ private fun ToolRow(
     Surface(
         shape = shape,
         color = colors.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp).clip(shape).clickable(onClick = onClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 3.dp)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .testTag(tag),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
@@ -287,7 +298,7 @@ private fun VolumeCard(root: RootEntry, onOpen: () -> Unit, modifier: Modifier =
         shape = shape,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
-        modifier = modifier.fillMaxWidth().clip(shape).clickable(onClick = onOpen),
+        modifier = modifier.fillMaxWidth().clip(shape).clickable(onClick = onOpen).testTag("volume"),
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

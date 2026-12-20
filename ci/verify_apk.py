@@ -18,12 +18,16 @@ ALLOWED_PERMISSIONS = {
     "android.permission.HIDE_OVERLAY_WINDOWS",
     "android.permission.MANAGE_EXTERNAL_STORAGE",
     "android.permission.REQUEST_INSTALL_PACKAGES",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.POST_NOTIFICATIONS",
     # Signature-level permission AndroidX declares for its own unexported receivers.
     PACKAGE + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 ALLOWED_COMPONENTS = {
     ("activity", PACKAGE + ".MainActivity", True),
     ("provider", "androidx.core.content.FileProvider", False),
+    ("service", PACKAGE + ".OperationService", False),
     ("provider", "androidx.startup.InitializationProvider", False),
 }
 REQUIRED_APPLICATION_FLAGS = {

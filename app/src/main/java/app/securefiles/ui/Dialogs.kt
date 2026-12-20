@@ -242,7 +242,7 @@ fun OpenPromptDialog(prompt: OpenPrompt, vm: FilesViewModel) {
                 }
             },
         )
-        is OpenPrompt.ShareImage -> AlertDialog(
+        is OpenPrompt.ShareImages -> AlertDialog(
             onDismissRequest = vm::dismissPrompt,
             title = { Text(stringResource(R.string.share_meta_title)) },
             text = { Text(stringResource(R.string.share_meta_body)) },

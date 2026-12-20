@@ -197,8 +197,8 @@
     <string name="zip_extract_here">Hier entpacken</string>
     <string name="zip_open_with">Mit anderer App öffnen</string>
 
-    <string name="share_meta_title">Bild teilen</string>
-    <string name="share_meta_body">Fotos können Standort, Zeitpunkt und Gerät der Aufnahme enthalten. Du kannst eine Kopie ohne diese Angaben teilen; das Bild selbst bleibt unverändert.</string>
+    <string name="share_meta_title">Bilder teilen</string>
+    <string name="share_meta_body">Fotos können Standort, Zeitpunkt und Gerät der Aufnahme enthalten. Du kannst Kopien ohne diese Angaben teilen; die Bilder selbst bleiben unverändert.</string>
     <string name="share_meta_remove">Ohne Metadaten teilen</string>
     <string name="share_meta_keep">Unverändert teilen</string>
 
@@ -228,4 +228,15 @@
     </plurals>
     <string name="info_vault_t">Verschlüsselter Tresor</string>
     <string name="info_vault_b">Tresordateien und ihre Namen sind mit AES-256-GCM verschlüsselt. Der Schlüssel liegt in der Sicherheitshardware des Geräts und braucht deine Authentifizierung. Beim Öffnen einer Tresordatei entsteht eine entschlüsselte Kopie im privaten Cache der App; sie wird gelöscht, sobald du zurückkehrst.</string>
+
+    <string name="notification_channel">Dateivorgänge</string>
+    <string name="notification_working">Vorgang läuft …</string>
+    <string name="settings_hide_vault">Tresor von der Startseite ausblenden</string>
+    <string name="settings_hide_vault_summary">Der Tresor erscheint nicht mehr auf der Startseite und wird nur noch von hier geöffnet.</string>
+    <string name="vault_open">Tresor öffnen</string>
+    <string name="lockout_wait">Zu viele Versuche. Neuer Versuch in %1$d s.</string>
+    <plurals name="lock_wait">
+        <item quantity="one">Zu viele Versuche. Warte %1$d Sekunde.</item>
+        <item quantity="other">Zu viele Versuche. Warte %1$d Sekunden.</item>
+    </plurals>
 </resources>

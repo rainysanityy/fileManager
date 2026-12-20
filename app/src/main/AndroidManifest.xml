@@ -27,6 +27,14 @@
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:ignore="RequestInstallPackagesPolicy" />
+    <!--
+        Background file operations: a foreground service keeps a long copy alive
+        after the user leaves the app, and must show a notification while it
+        does. None of the three grants access to any data.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
@@ -46,8 +54,9 @@
         tools:targetApi="36">
 
         <!--
-            The launcher activity is the only exported component: no services,
-            no receivers, and two non-exported providers (AndroidX init, FileProvider).
+            The launcher activity is the only exported component. Not exported:
+            one service (background operations) and two providers (AndroidX init,
+            FileProvider). There are no receivers.
             The IPC attack surface is therefore MAIN/LAUNCHER and nothing else.
             The empty task affinity keeps other apps from planting an activity
             into this app's task (task hijacking).
@@ -62,6 +71,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Keeps the process alive during long file operations. Not exported; see OperationService. -->
+        <service
+            android:name=".OperationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!--
             Used solely to hand a single file to another app as a content:// URI
