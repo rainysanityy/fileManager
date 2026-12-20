@@ -11,9 +11,10 @@ data class Settings(
     val appLock: Boolean = false,
     val showHidden: Boolean = false,
     val dynamicColor: Boolean = true,
+    val hideFromRecents: Boolean = false,
 )
 
-/** Four booleans in app-private storage; excluded from every backup path by the manifest. */
+/** A handful of booleans in app-private storage; excluded from every backup path by the manifest. */
 class SettingsStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -28,6 +29,7 @@ class SettingsStore(context: Context) {
             appLock = prefs.getBoolean(KEY_LOCK, defaults.appLock),
             showHidden = prefs.getBoolean(KEY_HIDDEN, defaults.showHidden),
             dynamicColor = prefs.getBoolean(KEY_DYNAMIC, defaults.dynamicColor),
+            hideFromRecents = prefs.getBoolean(KEY_RECENTS, defaults.hideFromRecents),
         )
     }
 
@@ -38,6 +40,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_LOCK, next.appLock)
             .putBoolean(KEY_HIDDEN, next.showHidden)
             .putBoolean(KEY_DYNAMIC, next.dynamicColor)
+            .putBoolean(KEY_RECENTS, next.hideFromRecents)
             .apply()
         state = next
     }
@@ -47,5 +50,6 @@ class SettingsStore(context: Context) {
         const val KEY_LOCK = "app_lock"
         const val KEY_HIDDEN = "show_hidden"
         const val KEY_DYNAMIC = "dynamic_color"
+        const val KEY_RECENTS = "hide_from_recents"
     }
 }

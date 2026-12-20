@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract.Document
 import android.webkit.MimeTypeMap
@@ -43,12 +44,19 @@ internal class LocalBackend(context: Context) : Backend {
             } catch (e: IOException) {
                 null
             } ?: return@mapNotNull null
+            val stat = try {
+                StatFs(path)
+            } catch (e: IllegalArgumentException) {
+                null
+            }
             RootEntry(
                 volume = Volume.Local(path),
                 rootDocumentId = path,
                 name = v.getDescription(appContext) ?: path,
                 detail = path,
                 writable = mounted,
+                totalBytes = stat?.totalBytes ?: -1,
+                freeBytes = stat?.availableBytes ?: -1,
             )
         }
     }

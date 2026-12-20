@@ -1,6 +1,7 @@
 package app.securefiles.security
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.os.Build
 import android.view.WindowManager
 
@@ -16,6 +17,12 @@ object WindowHardening {
         // Second line of defence should an overlay still exist: drop obscured touches.
         window.decorView.filterTouchesWhenObscured = true
         setScreenshotBlocking(activity, blockScreenshots)
+    }
+
+    /** Removes the app's task from the recents list entirely (or puts it back). */
+    fun setHiddenFromRecents(activity: Activity, hidden: Boolean) {
+        val manager = activity.getSystemService(ActivityManager::class.java) ?: return
+        for (task in manager.appTasks) task.setExcludeFromRecents(hidden)
     }
 
     /**

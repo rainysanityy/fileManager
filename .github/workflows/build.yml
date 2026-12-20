@@ -36,6 +36,7 @@ jobs:
             testDebugUnitTest lintDebug assembleRelease > build.log 2>&1
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           tail -n 80 build.log
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.9.4-bin.zip.sha256 > gradle-dist.sha256 || true
 
       - name: Sign release APK
         if: steps.build.outputs.exit == '0'
@@ -69,6 +70,11 @@ jobs:
           APKANALYZER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/apkanalyzer | tail -n 1)"
           "$APKANALYZER" manifest print SecureFiles.apk > "$RUNNER_TEMP/manifest.xml"
           python3 ci/verify_apk.py "$RUNNER_TEMP/manifest.xml" | tee apk-gate.txt
+          # Gate: the app claims to ship no native code; make sure that stays true.
+          if unzip -Z1 SecureFiles.apk | grep -E '\.so$'; then
+            echo "APK GATE FAILED: native library in APK" | tee -a apk-gate.txt
+            exit 1
+          fi
           sha256sum SecureFiles.apk | tee SecureFiles.apk.sha256
           rm -f "$RUNNER_TEMP/release.jks"
 
@@ -79,7 +85,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/out"
-          for f in build.log signing.txt apk-gate.txt \
+          for f in build.log signing.txt apk-gate.txt gradle-dist.sha256 \
                    SecureFiles.apk SecureFiles.apk.sha256 \
                    app/build/reports/lint-results-debug.txt; do
             if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/out/"; fi

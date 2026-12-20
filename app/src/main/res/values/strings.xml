@@ -16,10 +16,7 @@
     <string name="posture_active">Active</string>
     <string name="posture_inactive">Inactive</string>
 
-    <string name="home_subtitle_scoped">No network · granted folders only</string>
-    <string name="home_subtitle_full">No network · all files access active</string>
     <string name="home_grant_folder">Grant folder</string>
-    <string name="home_granted_header">Storage and granted folders</string>
     <string name="home_empty">No folder granted yet. This app only sees the folders you explicitly hand to it.</string>
     <string name="root_read_only">Read-only</string>
 
@@ -108,8 +105,6 @@
     <string name="allfiles_title">All files access</string>
     <string name="allfiles_body">Needed to replace the system file manager. The app can then read and change everything in shared storage. Without it, the app only sees folders you grant. You can switch it off again in the system settings at any time.</string>
     <string name="allfiles_grant">Open system setting</string>
-    <string name="allfiles_manage">Manage all files access</string>
-    <string name="root_full_access">All files access</string>
 
     <string name="action_search">Search</string>
     <string name="action_more">More</string>
@@ -127,4 +122,37 @@
     <string name="hash_match">Matches.</string>
     <string name="hash_mismatch">Does not match.</string>
     <string name="settings_screenshots_forced">Always on while the app lock is enabled.</string>
+
+    <string name="home_folders_header">Granted folders</string>
+    <string name="home_security_entry">Security status and details</string>
+    <string name="volume_free">%1$s free of %2$s</string>
+    <string name="posture_recents">Hidden from recents</string>
+    <string name="settings_recents">Hide from recent apps</string>
+    <string name="settings_recents_summary">Removes the app from the recents overview entirely.</string>
+    <string name="settings_storage">Storage access</string>
+    <string name="allfiles_state_on">On. The app can read and change everything in shared storage. Switch it off in the system setting if granted folders are enough.</string>
+    <string name="allfiles_state_off">Off. The app only sees the folders you granted.</string>
+    <string name="settings_how">How the app protects you</string>
+    <string name="info_network_t">No network</string>
+    <string name="info_network_b">The app has no internet permission. It cannot send or load anything.</string>
+    <string name="info_scope_t">Access only where you allow it</string>
+    <string name="info_scope_b">By default the app sees only folders you grant through the system picker. All files access is a separate system switch you control.</string>
+    <string name="info_paths_t">Confined paths</string>
+    <string name="info_paths_b">With all files access, every path is resolved and must lie inside a mounted storage volume. Symbolic links are neither shown nor followed.</string>
+    <string name="info_overwrite_t">Nothing is overwritten</string>
+    <string name="info_overwrite_b">Creating, renaming, copying and moving never replace an existing entry. A move deletes the original only after the copy is safely written.</string>
+    <string name="info_share_t">Controlled sharing</string>
+    <string name="info_share_b">Other apps get one-time read access to exactly one file, always through the system chooser. Installation packages and suspicious names need your confirmation first.</string>
+    <string name="info_names_t">Spoofed names are exposed</string>
+    <string name="info_names_b">Hidden control characters that disguise a file extension are rejected in new names and made visible in existing ones.</string>
+    <string name="info_overlay_t">Protected screen</string>
+    <string name="info_overlay_b">Overlays from other apps are hidden while the app is visible, so no app can trick you into a tap. Screenshots and recordings are blocked by default.</string>
+    <string name="info_backup_t">Nothing leaves the device</string>
+    <string name="info_backup_b">Excluded from backups and device transfer, no logging, and the app never writes to the clipboard.</string>
+    <string name="info_limits_t">What it does not do</string>
+    <string name="info_limits_b">The app lock is an access barrier, not encryption. Files stay in shared storage, and deleted files are not securely overwritten.</string>
+    <string name="settings_about">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_fingerprint">Signing certificate (SHA-256)</string>
+    <string name="about_fingerprint_hint">Compare with the fingerprint published for the build to confirm this installation is genuine.</string>
 </resources>

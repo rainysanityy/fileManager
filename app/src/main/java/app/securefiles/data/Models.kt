@@ -20,6 +20,9 @@ data class RootEntry(
     /** Provider authority (SAF) or mount path (local), shown for transparency. */
     val detail: String,
     val writable: Boolean,
+    /** Capacity and free space in bytes; -1 when unknown (always for SAF folders). */
+    val totalBytes: Long = -1,
+    val freeBytes: Long = -1,
 )
 
 /**

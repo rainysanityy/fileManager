@@ -3,6 +3,7 @@ package app.securefiles
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -33,6 +34,7 @@ import app.securefiles.ui.LockScreen
 import app.securefiles.ui.Screen
 import app.securefiles.ui.SettingsScreen
 import app.securefiles.ui.theme.SecureFilesTheme
+import java.security.MessageDigest
 
 class MainActivity : ComponentActivity() {
 
@@ -53,6 +55,10 @@ class MainActivity : ComponentActivity() {
             val settings = vm.settings.state
             LaunchedEffect(settings.blockScreenshots, settings.appLock) {
                 WindowHardening.setScreenshotBlocking(this@MainActivity, mustBlockScreenshots())
+            }
+
+            LaunchedEffect(settings.hideFromRecents) {
+                WindowHardening.setHiddenFromRecents(this@MainActivity, settings.hideFromRecents)
             }
 
             SecureFilesTheme(dynamicColor = settings.dynamicColor) {
@@ -94,11 +100,40 @@ class MainActivity : ComponentActivity() {
                                 vm = vm,
                                 lockAvailable = AppLock.isAvailable(this@MainActivity),
                                 onToggleLock = ::toggleLock,
+                                onManageAllFiles = ::openAllFilesSettings,
+                                versionName = versionName,
+                                signingFingerprint = signingFingerprint,
                             )
                         }
                     }
                 }
             }
+        }
+    }
+
+    private val packageDetails by lazy {
+        try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
+    private val versionName: String by lazy { packageDetails?.versionName.orEmpty() }
+
+    /**
+     * SHA-256 of the certificate this installation was signed with, as the system
+     * reports it. Shown in the settings so the user can compare it with the
+     * fingerprint published for the build.
+     */
+    private val signingFingerprint: String by lazy {
+        val signer = packageDetails?.signingInfo?.apkContentsSigners?.firstOrNull()
+        if (signer == null) {
+            ""
+        } else {
+            MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
+                .joinToString("") { "%02x".format(it) }
         }
     }
 

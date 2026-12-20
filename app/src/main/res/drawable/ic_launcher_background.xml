@@ -13,13 +13,9 @@
                 android:startY="0"
                 android:endX="108"
                 android:endY="108">
-                <item android:offset="0" android:color="#FF0B3A44" />
-                <item android:offset="1" android:color="#FF156F62" />
+                <item android:offset="0" android:color="#FF0E1838" />
+                <item android:offset="1" android:color="#FF2A2F7A" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Soft expressive blob behind the folder. -->
-    <path
-        android:fillColor="#22FFFFFF"
-        android:pathData="M54,22c9,0 13,6 21,9s13,9 13,18 -5,14 -8,22 -11,15 -26,15 -22,-7 -26,-15 -8,-13 -8,-22 5,-15 13,-18 12,-9 21,-9z" />
 </vector>

@@ -1,9 +1,9 @@
 package app.securefiles.ui
 
+import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
@@ -27,6 +30,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumExtendedFloatingActionButton
@@ -47,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +61,11 @@ import app.securefiles.data.RootEntry
 import app.securefiles.data.Volume
 import app.securefiles.security.NameValidator
 
+/**
+ * Start page: storage first. Whole volumes appear as large cards with their
+ * usage, granted folders as a segmented list below. Security details live in
+ * the settings; here there is only a one-line entry point to them.
+ */
 @Composable
 fun HomeScreen(
     vm: FilesViewModel,
@@ -65,6 +75,8 @@ fun HomeScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var revokeTarget by remember { mutableStateOf<RootEntry?>(null) }
+    val volumes = vm.roots.filter { it.volume is Volume.Local }
+    val folders = vm.roots.filter { it.volume is Volume.Saf }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -72,13 +84,6 @@ fun HomeScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                subtitle = {
-                    Text(
-                        stringResource(
-                            if (vm.allFilesAccess) R.string.home_subtitle_full else R.string.home_subtitle_scoped,
-                        ),
-                    )
-                },
                 actions = {
                     FilledTonalIconButton(
                         onClick = vm::openSettings,
@@ -101,13 +106,16 @@ fun HomeScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
         ) {
-            item(key = "posture") {
-                PostureCard(
-                    scoped = !vm.allFilesAccess,
-                    screenshotsBlocked = vm.settings.state.blockScreenshots || vm.settings.state.appLock,
-                    appLock = vm.settings.state.appLock,
+            item(key = "security") { SecurityEntry(onClick = vm::openSettings) }
+
+            items(volumes, key = { it.volume.toString() }) { volume ->
+                Spacer(Modifier.height(12.dp))
+                VolumeCard(
+                    root = volume,
+                    onOpen = { vm.openRoot(volume) },
+                    modifier = Modifier.animateItem(),
                 )
             }
             if (!vm.allFilesAccess) {
@@ -116,24 +124,18 @@ fun HomeScreen(
                     AllFilesCard(onGrant = onManageAllFiles)
                 }
             }
-            item(key = "header") {
-                Text(
-                    text = stringResource(R.string.home_granted_header),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    modifier = Modifier.padding(top = 28.dp, start = 8.dp, bottom = 12.dp),
-                )
+
+            item(key = "header") { SectionTitle(stringResource(R.string.home_folders_header)) }
+            if (folders.isEmpty()) {
+                item(key = "empty") { EmptyFolders() }
             }
-            if (vm.roots.isEmpty()) {
-                item(key = "empty") { EmptyRoots() }
-            }
-            itemsIndexed(vm.roots, key = { _, root -> root.volume.toString() }) { index, root ->
-                RootRow(
+            itemsIndexed(folders, key = { _, root -> root.volume.toString() }) { index, root ->
+                FolderRow(
                     root = root,
                     index = index,
-                    count = vm.roots.size,
+                    count = folders.size,
                     onOpen = { vm.openRoot(root) },
-                    // Folder grants are revoked here; all files access only in system settings.
-                    onRevoke = { if (root.volume is Volume.Saf) revokeTarget = root else onManageAllFiles() },
+                    onRevoke = { revokeTarget = root },
                     modifier = Modifier.animateItem().padding(bottom = 3.dp),
                 )
             }
@@ -158,52 +160,100 @@ fun HomeScreen(
     }
 }
 
-/** Hero card: what the app can and cannot do right now, as status pills. */
+/** One-line entry point to the security overview in the settings. */
 @Composable
-private fun PostureCard(scoped: Boolean, screenshotsBlocked: Boolean, appLock: Boolean) {
+private fun SecurityEntry(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val on = stringResource(R.string.posture_active)
-    val off = stringResource(R.string.posture_inactive)
     Surface(
-        shape = RoundedCornerShape(36.dp),
+        shape = CircleShape,
+        color = colors.secondaryContainer,
+        contentColor = colors.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_shield), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.home_security_entry),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLargeEmphasized,
+        modifier = Modifier.padding(top = 28.dp, start = 8.dp, bottom = 12.dp),
+    )
+}
+
+/** A whole storage volume (all files access): name, usage and a wavy usage bar. */
+@Composable
+private fun VolumeCard(root: RootEntry, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(36.dp)
+    val known = root.totalBytes > 0 && root.freeBytes >= 0
+    Surface(
+        shape = shape,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().clip(shape).clickable(onClick = onOpen),
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ShapeBadge(
-                    shape = MaterialShapes.Cookie12Sided.toShape(),
-                    container = colors.primary,
-                    size = 64.dp,
-                ) {
+                ShapeBadge(shape = MaterialShapes.Cookie12Sided.toShape(), container = colors.primary, size = 64.dp) {
                     Icon(
-                        painterResource(R.drawable.ic_shield),
+                        painterResource(R.drawable.ic_folder),
                         contentDescription = null,
                         tint = colors.onPrimary,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                 }
                 Spacer(Modifier.width(16.dp))
-                Text(
-                    text = stringResource(R.string.posture_title),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = NameValidator.displaySafe(root.name),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (known) {
+                            stringResource(
+                                R.string.volume_free,
+                                Formatter.formatShortFileSize(context, root.freeBytes),
+                                Formatter.formatShortFileSize(context, root.totalBytes),
+                            )
+                        } else {
+                            root.detail
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+            if (known) {
+                Spacer(Modifier.height(20.dp))
+                val used = 1f - root.freeBytes.toFloat() / root.totalBytes.toFloat()
+                LinearWavyProgressIndicator(
+                    progress = { used.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.primary,
+                    trackColor = colors.onPrimaryContainer.copy(alpha = 0.2f),
                 )
             }
-            Spacer(Modifier.height(20.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusPill(true, stringResource(R.string.posture_no_network), on)
-                StatusPill(scoped, stringResource(R.string.posture_scoped), if (scoped) on else off)
-                StatusPill(true, stringResource(R.string.posture_no_backup), on)
-                StatusPill(
-                    screenshotsBlocked,
-                    stringResource(R.string.posture_screenshots),
-                    if (screenshotsBlocked) on else off,
-                )
-                StatusPill(appLock, stringResource(R.string.posture_lock), if (appLock) on else off)
+            if (!root.writable) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.root_read_only), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -235,36 +285,31 @@ private fun AllFilesCard(onGrant: () -> Unit) {
 }
 
 @Composable
-private fun EmptyRoots() {
+private fun EmptyFolders() {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShapeBadge(
-            shape = MaterialShapes.SoftBurst.toShape(),
-            container = colors.secondaryContainer,
-            size = 112.dp,
-        ) {
+        ShapeBadge(shape = MaterialShapes.SoftBurst.toShape(), container = colors.secondaryContainer, size = 72.dp) {
             Icon(
                 painterResource(R.drawable.ic_folder),
                 contentDescription = null,
                 tint = colors.onSecondaryContainer,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.width(16.dp))
         Text(
             text = stringResource(R.string.home_empty),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }
 
 @Composable
-private fun RootRow(
+private fun FolderRow(
     root: RootEntry,
     index: Int,
     count: Int,
@@ -273,7 +318,6 @@ private fun RootRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val local = root.volume is Volume.Local
     val shape = segmentShape(index, count)
     Surface(
         shape = shape,
@@ -285,14 +329,14 @@ private fun RootRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ShapeBadge(
-                shape = if (local) MaterialShapes.Gem.toShape() else MaterialShapes.Cookie9Sided.toShape(),
-                container = if (local) colors.primaryContainer else colors.tertiaryContainer,
-                size = 56.dp,
+                shape = MaterialShapes.Cookie9Sided.toShape(),
+                container = colors.tertiaryContainer,
+                size = 52.dp,
             ) {
                 Icon(
                     painterResource(R.drawable.ic_folder),
                     contentDescription = null,
-                    tint = if (local) colors.onPrimaryContainer else colors.onTertiaryContainer,
+                    tint = colors.onTertiaryContainer,
                 )
             }
             Spacer(Modifier.width(16.dp))
@@ -303,7 +347,7 @@ private fun RootRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // Provider authority or mount path: makes it obvious what backs this entry.
+                // The provider authority makes it obvious which app serves this folder.
                 Text(
                     text = root.detail,
                     style = MaterialTheme.typography.bodySmall,
@@ -311,13 +355,6 @@ private fun RootRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (local) {
-                    Text(
-                        text = stringResource(R.string.root_full_access),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary,
-                    )
-                }
                 if (!root.writable) {
                     Text(
                         text = stringResource(R.string.root_read_only),
@@ -327,11 +364,7 @@ private fun RootRow(
                 }
             }
             FilledTonalIconButton(onClick = onRevoke, shapes = IconButtonDefaults.shapes()) {
-                if (local) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.allfiles_manage))
-                } else {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.revoke_title))
-                }
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.revoke_title))
             }
         }
     }

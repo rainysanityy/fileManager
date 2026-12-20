@@ -14,10 +14,7 @@
     <string name="posture_active">Aktiv</string>
     <string name="posture_inactive">Inaktiv</string>
 
-    <string name="home_subtitle_scoped">Kein Netzwerk · nur freigegebene Ordner</string>
-    <string name="home_subtitle_full">Kein Netzwerk · Vollzugriff aktiv</string>
     <string name="home_grant_folder">Ordner freigeben</string>
-    <string name="home_granted_header">Speicher und freigegebene Ordner</string>
     <string name="home_empty">Noch kein Ordner freigegeben. Diese App sieht nur die Ordner, die du ihr ausdrücklich übergibst.</string>
     <string name="root_read_only">Nur lesen</string>
 
@@ -106,8 +103,6 @@
     <string name="allfiles_title">Zugriff auf alle Dateien</string>
     <string name="allfiles_body">Nötig, um den System-Dateimanager zu ersetzen. Die App kann dann alles im gemeinsamen Speicher lesen und ändern. Ohne diesen Zugriff sieht sie nur Ordner, die du freigibst. Du kannst ihn jederzeit in den Systemeinstellungen wieder abschalten.</string>
     <string name="allfiles_grant">Systemeinstellung öffnen</string>
-    <string name="allfiles_manage">Zugriff auf alle Dateien verwalten</string>
-    <string name="root_full_access">Vollzugriff</string>
 
     <string name="action_search">Suchen</string>
     <string name="action_more">Mehr</string>
@@ -125,4 +120,37 @@
     <string name="hash_match">Stimmt überein.</string>
     <string name="hash_mismatch">Stimmt nicht überein.</string>
     <string name="settings_screenshots_forced">Immer an, solange die App-Sperre aktiv ist.</string>
+
+    <string name="home_folders_header">Freigegebene Ordner</string>
+    <string name="home_security_entry">Sicherheitsstatus und Details</string>
+    <string name="volume_free">%1$s frei von %2$s</string>
+    <string name="posture_recents">Aus „Letzte Apps“ ausgeblendet</string>
+    <string name="settings_recents">Aus „Letzte Apps“ ausblenden</string>
+    <string name="settings_recents_summary">Entfernt die App vollständig aus der Übersicht der letzten Apps.</string>
+    <string name="settings_storage">Speicherzugriff</string>
+    <string name="allfiles_state_on">An. Die App kann alles im gemeinsamen Speicher lesen und ändern. Schalte den Zugriff in der Systemeinstellung ab, wenn dir freigegebene Ordner reichen.</string>
+    <string name="allfiles_state_off">Aus. Die App sieht nur die Ordner, die du freigegeben hast.</string>
+    <string name="settings_how">So schützt dich die App</string>
+    <string name="info_network_t">Kein Netzwerk</string>
+    <string name="info_network_b">Die App hat keine Internet-Berechtigung. Sie kann nichts senden und nichts laden.</string>
+    <string name="info_scope_t">Zugriff nur, wo du ihn erlaubst</string>
+    <string name="info_scope_b">Standardmäßig sieht die App nur Ordner, die du über die Systemauswahl freigibst. Der Zugriff auf alle Dateien ist ein eigener Systemschalter in deiner Hand.</string>
+    <string name="info_paths_t">Eingesperrte Pfade</string>
+    <string name="info_paths_b">Mit Zugriff auf alle Dateien wird jeder Pfad aufgelöst und muss in einem eingehängten Speicher liegen. Symbolische Links werden weder angezeigt noch verfolgt.</string>
+    <string name="info_overwrite_t">Nichts wird überschrieben</string>
+    <string name="info_overwrite_b">Anlegen, Umbenennen, Kopieren und Verschieben ersetzen nie einen vorhandenen Eintrag. Beim Verschieben wird das Original erst gelöscht, wenn die Kopie sicher geschrieben ist.</string>
+    <string name="info_share_t">Kontrollierte Weitergabe</string>
+    <string name="info_share_b">Andere Apps erhalten einmaliges Leserecht für genau eine Datei, immer über die Systemauswahl. Installationspakete und verdächtige Namen musst du vorher bestätigen.</string>
+    <string name="info_names_t">Gefälschte Namen fallen auf</string>
+    <string name="info_names_b">Versteckte Steuerzeichen, die eine Dateiendung verschleiern, werden in neuen Namen abgelehnt und in vorhandenen sichtbar gemacht.</string>
+    <string name="info_overlay_t">Geschützter Bildschirm</string>
+    <string name="info_overlay_b">Überlagerungen anderer Apps sind ausgeblendet, solange die App sichtbar ist; keine App kann dir einen Tipp unterschieben. Screenshots und Aufnahmen sind standardmäßig blockiert.</string>
+    <string name="info_backup_t">Nichts verlässt das Gerät</string>
+    <string name="info_backup_b">Von Backups und Geräteübertragung ausgeschlossen, keine Protokolle, und die App schreibt nie in die Zwischenablage.</string>
+    <string name="info_limits_t">Was sie nicht leistet</string>
+    <string name="info_limits_b">Die App-Sperre ist eine Zugangshürde, keine Verschlüsselung. Die Dateien bleiben im gemeinsamen Speicher, und gelöschte Dateien werden nicht sicher überschrieben.</string>
+    <string name="settings_about">Über</string>
+    <string name="about_version">Version</string>
+    <string name="about_fingerprint">Signaturzertifikat (SHA-256)</string>
+    <string name="about_fingerprint_hint">Vergleiche ihn mit dem Fingerabdruck, der zum Build veröffentlicht ist. Stimmt er überein, ist diese Installation echt.</string>
 </resources>
