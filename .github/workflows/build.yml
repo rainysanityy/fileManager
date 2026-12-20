@@ -31,10 +31,9 @@ jobs:
         id: build
         run: |
           set +e
-          # TEMPORARY: regenerate dependency checksums for the new test dependencies.
-          ./gradlew --no-daemon --continue --console=plain --no-configuration-cache --no-build-cache --rerun-tasks \
-            --write-verification-metadata sha256 \
-            testDebugUnitTest lintDebug assembleRelease assembleDebugAndroidTest > build.log 2>&1
+          # Dependencies are checked against gradle/verification-metadata.xml (SHA-256).
+          ./gradlew --no-daemon --continue --console=plain \
+            testDebugUnitTest lintDebug assembleRelease > build.log 2>&1
           echo "exit=$?" >> "$GITHUB_OUTPUT"
           tail -n 80 build.log
 
@@ -98,7 +97,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: ./gradlew --no-daemon --console=plain --no-configuration-cache --write-verification-metadata sha256 connectedDebugAndroidTest > uitest.log 2>&1
+          script: ./gradlew --no-daemon --console=plain connectedDebugAndroidTest > uitest.log 2>&1
 
       - name: Collect UI test results
         if: always()
@@ -114,7 +113,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/out"
-          for f in build.log signing.txt apk-gate.txt uitest.log uitest-outcome.txt uitest-results.xml gradle/verification-metadata.xml \
+          for f in build.log signing.txt apk-gate.txt uitest.log uitest-outcome.txt uitest-results.xml \
                    SecureFiles.apk SecureFiles.apk.sha256 \
                    app/build/reports/lint-results-debug.txt; do
             if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/out/"; fi

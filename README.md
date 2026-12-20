@@ -3,8 +3,9 @@
 Ein Dateimanager für GrapheneOS/Android (ab Android 12) in Kotlin und Jetpack Compose
 mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie möglich.
 
-> Stand: Der Code kompiliert, Unit-Tests und Lint laufen in der CI durch. Auf einem
-> Gerät wurde die App noch **nicht** getestet.
+> Stand: Unit-Tests, Lint und Oberflächentests auf einem Emulator (Android 14) laufen in der
+> CI durch. Auf einem echten Gerät wurde die App noch **nicht** getestet; Tresor und
+> Biometrie deckt der Emulator nicht ab.
 > Es ist ein unabhängiges Projekt und steht in keiner Verbindung zum GrapheneOS-Projekt.
 
 ## Funktionen
@@ -16,6 +17,9 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Prüfung vor dem Öffnen: Dateityp gegen Endung, Installationspakete mit Signatur und Berechtigungen
 - Teilen von Fotos wahlweise ohne Metadaten (JPEG, PNG; verlustfrei)
 - Sperre bei Inaktivität (einstellbar), Inkognito-Tastatur
+- Mehrere Dateien auf einmal teilen; lange Vorgänge laufen mit Benachrichtigung im Hintergrund weiter
+- Ziehen zum Aktualisieren, Schnellscroll-Balken in langen Listen
+- Tresor von der Startseite ausblendbar; Wartezeit nach wiederholt abgebrochenen Entsperrversuchen
 - Durchsuchen mit Breadcrumbs, Mehrfachauswahl
 - Ordner/Datei anlegen, umbenennen, kopieren, verschieben, löschen (mit Abbruch)
 - Suche im Ordner, Sortierung nach Name, Datum oder Größe, „Alle auswählen“
@@ -31,7 +35,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Kein Netzwerk | Keine `INTERNET`-Berechtigung im Manifest |
 | Installieren nur über das System | `REQUEST_INSTALL_PACKAGES` erlaubt lediglich, ein Paket an den System-Installer zu übergeben; du musst das in den Systemeinstellungen freigeben und jede Installation einzeln bestätigen |
 | Vollzugriff nur auf Wunsch | Standard ist das Storage Access Framework (nur freigegebene Ordner). `MANAGE_EXTERNAL_STORAGE` ist deklariert, wirkt aber erst, wenn du es in den Systemeinstellungen einschaltest |
-| Minimale IPC-Angriffsfläche | Einzige exportierte Komponente ist die Launcher-Activity; keine Services, keine Receiver, zwei nicht exportierte Provider (AndroidX-Init, FileProvider) |
+| Minimale IPC-Angriffsfläche | Einzige exportierte Komponente ist die Launcher-Activity. Nicht exportiert: ein Dienst (Hintergrundvorgänge) und zwei Provider (AndroidX-Init, FileProvider). Keine Receiver |
 | Pfade eingesperrt | Im SAF-Modus gibt es keine Pfade. Im Vollzugriff wird jeder Pfad kanonisiert und muss in einem eingehängten Speicher-Volume liegen; Symlinks werden weder angezeigt noch verfolgt |
 | Kein Überschreiben | Anlegen, Umbenennen, Kopieren und Verschieben ersetzen nie einen vorhandenen Eintrag |
 | Misstrauen gegenüber Providern | Ergebnisse begrenzt (50 000 Einträge, Tiefe 64), alle Laufzeitfehler auf `IOException` reduziert |
@@ -42,6 +46,8 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Riskantes Öffnen | Inhalt wird vor dem Öffnen gegen die Endung geprüft; gefälschte Namen, getarnte Programme und Installationspakete brauchen eine ausdrückliche Bestätigung |
 | Archive | ZIP-Entpacken mit Schutz gegen Pfad-Ausbruch (Zip Slip) und Archiv-Bomben (Anzahl, Größe, Kompressionsrate) |
 | Metadaten | EXIF, XMP, IPTC, Kommentare und angehängte Daten lassen sich vor dem Teilen entfernen; nie automatisch |
+| Entsperrbremse | Nach drei abgebrochenen oder vom System gesperrten Versuchen in Folge wächst eine Wartezeit von 30 Sekunden bis 15 Minuten; sie übersteht einen Neustart der App |
+| Benachrichtigung | Die Fortschrittsmeldung des Hintergrunddienstes nennt keine Dateinamen |
 | Tastatur | Eingabefelder fordern von der Tastatur, nichts zu lernen (abschaltbar) |
 | Task-Hijacking | Leere Task-Affinität, `allowCrossUidActivitySwitchFromBelow="false"` |
 | Tapjacking | `setHideOverlayWindows(true)` und `filterTouchesWhenObscured` |
@@ -93,7 +99,8 @@ Signierter Release-Build über Umgebungsvariablen (kein Schlüsselmaterial im Re
 
 ## CI
 
-`.github/workflows/build.yml` testet, lintet und baut bei jedem Push auf `main` und legt
+`.github/workflows/build.yml` testet, lintet und baut bei jedem Push auf `main`, startet die
+Debug-Version auf einem Emulator und fährt die Oberflächentests (`app/src/androidTest`), und legt
 `SecureFiles.apk`, die SHA-256-Summe und das Build-Log im Branch `ci-output` ab.
 
 Ohne hinterlegten Schlüssel signiert die CI mit einem Wegwerf-Schlüssel: Die APK ist
