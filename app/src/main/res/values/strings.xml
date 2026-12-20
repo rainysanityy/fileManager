@@ -256,4 +256,10 @@
 
     <string name="about_license">Licence</string>
     <string name="about_license_body">Free software under the GNU General Public License, version 3. It comes with absolutely no warranty. You may redistribute it under the terms of that licence. Source code:</string>
+
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <!-- Language names are shown in their own language on purpose. -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_german" translatable="false">Deutsch</string>
 </resources>

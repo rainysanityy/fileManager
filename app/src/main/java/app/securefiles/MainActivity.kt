@@ -5,12 +5,14 @@ package app.securefiles
 
 import android.Manifest
 import android.app.KeyguardManager
+import android.app.LocaleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -138,6 +140,8 @@ class MainActivity : ComponentActivity() {
                                     onManageAllFiles = ::openAllFilesSettings,
                                     onOpenVault = ::openVault,
                                     onSetUpVault = ::authenticateForVault,
+                                    language = currentLanguage(),
+                                    onLanguage = ::setLanguage,
                                     versionName = versionName,
                                     signingFingerprint = signingFingerprint,
                                 )
@@ -226,6 +230,25 @@ class MainActivity : ComponentActivity() {
                 vm.reportOpenFailed()
             }
         }
+    }
+
+    // -------------------------------------------------------------- language
+    //
+    // The per-app language is a platform feature from Android 13 on: the system
+    // stores the choice and restarts the activity in the new language. Nothing
+    // is patched into the resources by hand. Null means "not available here".
+
+    private fun currentLanguage(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val locales = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return null
+        return if (locales.isEmpty) "" else locales[0].language
+    }
+
+    /** [tag] is "en", "de" or "" for "follow the system". */
+    private fun setLanguage(tag: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        getSystemService(LocaleManager::class.java)?.applicationLocales =
+            if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
     }
 
     /** The notification permission is asked for once, the first time a background operation starts. */

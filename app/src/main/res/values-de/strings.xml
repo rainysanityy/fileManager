@@ -254,4 +254,7 @@
 
     <string name="about_license">Lizenz</string>
     <string name="about_license_body">Freie Software unter der GNU General Public License, Version 3. Ohne jede Gewährleistung. Du darfst sie unter den Bedingungen dieser Lizenz weitergeben. Quellcode:</string>
+
+    <string name="settings_language">Sprache</string>
+    <string name="language_system">System</string>
 </resources>

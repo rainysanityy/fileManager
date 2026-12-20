@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -73,6 +74,22 @@ class AppUiTest {
         // Back on the start page.
         compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("vault"), TIMEOUT)
+    }
+
+    @Test
+    fun languageCanBeSwitchedInTheSettings() {
+        compose.onNodeWithContentDescription(string(R.string.settings_title)).performClick()
+        awaitText(string(R.string.posture_title))
+        try {
+            // Switch to German: the system restarts the activity in the new language.
+            compose.onNodeWithTag("language-de").performScrollTo().performClick()
+            awaitText("Einstellungen")
+            // And back to English.
+            compose.onNodeWithTag("language-en").performScrollTo().performClick()
+            awaitText("Settings")
+        } finally {
+            shell("cmd locale set-app-locales ${context.packageName} --locales \"\"")
+        }
     }
 
     @Test

@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -65,6 +66,9 @@ fun SettingsScreen(
     onManageAllFiles: () -> Unit,
     onOpenVault: () -> Unit,
     onSetUpVault: () -> Unit,
+    /** "en", "de", "" for the system language, or null where the system offers no per-app language. */
+    language: String?,
+    onLanguage: (String) -> Unit,
     versionName: String,
     signingFingerprint: String,
 ) {
@@ -245,6 +249,31 @@ fun SettingsScreen(
                 checked = settings.dynamicColor,
                 onChange = { on -> vm.settings.update { it.copy(dynamicColor = on) } },
             )
+            Spacer(Modifier.height(9.dp))
+
+            if (language != null) {
+                Segment(index = 0, count = 1) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val options = listOf(
+                                "" to stringResource(R.string.language_system),
+                                "en" to stringResource(R.string.language_english),
+                                "de" to stringResource(R.string.language_german),
+                            )
+                            for ((tag, label) in options) {
+                                FilterChip(
+                                    selected = language == tag,
+                                    onClick = { onLanguage(tag) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("language-$tag"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             SectionHeader(stringResource(R.string.settings_how))
             val facts = listOf(
