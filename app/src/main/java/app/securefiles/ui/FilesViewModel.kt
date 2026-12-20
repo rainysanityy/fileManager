@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import app.securefiles.R
 import app.securefiles.data.DocEntry
 import app.securefiles.data.DocumentRepository
+import app.securefiles.data.RecentFile
+import app.securefiles.data.RecentsStore
 import app.securefiles.data.RootEntry
 import app.securefiles.data.SettingsStore
 import app.securefiles.data.TrashItem
@@ -80,6 +82,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings = SettingsStore(app)
     private val repo = DocumentRepository(app)
+    private val recentsStore = RecentsStore(app)
 
     var screen by mutableStateOf(Screen.HOME)
         private set
@@ -133,6 +136,19 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             SortMode.SIZE -> compareByDescending { it.size }
         }
         filtered.sortedWith(compareByDescending<DocEntry> { it.isDirectory }.then(order))
+    }
+
+    /**
+     * Recently opened files for the start page: only while the feature is on and
+     * only for storage that is still accessible right now.
+     */
+    val recents: List<RecentFile> by derivedStateOf {
+        if (!settings.state.rememberRecents) {
+            emptyList()
+        } else {
+            val available = roots.map { it.volume }.toSet()
+            recentsStore.items.filter { it.volume in available }.take(MAX_RECENTS_SHOWN)
+        }
     }
 
     /** Selected document IDs within the current directory. */
@@ -270,6 +286,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun revokeRoot(root: RootEntry) {
         repo.releaseRoot(root.volume)
         if (pendingPaste?.sourceVolume == root.volume) pendingPaste = null
+        recentsStore.removeVolume(root.volume)
         refreshRoots()
         notify(R.string.msg_access_revoked, NameValidator.displaySafe(root.name))
     }
@@ -490,8 +507,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
      * Entry point for tapping a file. The content is looked at first; anything
      * suspicious or consequential becomes an [OpenPrompt] instead of opening.
      */
-    fun requestOpen(entry: DocEntry) {
-        runOperation(text(R.string.busy_checking), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
+    fun requestOpen(entry: DocEntry, onFailed: () -> Unit = {}) {
+        runOperation(
+            title = text(R.string.busy_checking),
+            failure = R.string.msg_open_failed,
+            reloadAfter = false,
+            onFailed = onFailed,
+        ) { progress ->
             progress(entry.name)
             val kind = TypeSniffer.detect(repo.head(entry))
             val deceptive = NameValidator.isDeceptive(entry.name)
@@ -504,6 +526,20 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 else -> emitHandOver(entry, share = false, strip = null)
             }
         }
+    }
+
+    /** Re-opens a file from the recents list; it goes through the same checks as any other file. */
+    fun openRecent(recent: RecentFile) {
+        // A file that is gone or no longer readable drops out of the list.
+        requestOpen(recent.toEntry(), onFailed = { recentsStore.remove(recent.volume, recent.documentId) })
+    }
+
+    fun clearRecents() = recentsStore.clear()
+
+    fun setRememberRecents(enabled: Boolean) {
+        settings.update { it.copy(rememberRecents = enabled) }
+        // Switching the feature off also forgets what was recorded.
+        if (!enabled) recentsStore.clear()
     }
 
     fun reportLockout(remainingMillis: Long) =
@@ -599,6 +635,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         mimeType: String? = null,
     ) {
         _handOvers.tryEmit(HandOver(listOf(repo.shareUri(entry, strip)), mimeType ?: entry.mimeType, share))
+        if (!share && settings.state.rememberRecents) recentsStore.record(entry)
     }
 
     /** Deletes decrypted or stripped copies left over from earlier hand-overs. */
@@ -645,6 +682,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         failure: Int,
         reloadAfter: Boolean = true,
         background: Boolean = false,
+        onFailed: () -> Unit = {},
         block: suspend (progress: (String) -> Unit) -> Unit,
     ) {
         val started = OperationCenter.start(
@@ -655,7 +693,10 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             onFinished = { outcome ->
                 when (outcome) {
                     OperationCenter.Outcome.CANCELLED -> notify(R.string.msg_cancelled)
-                    OperationCenter.Outcome.FAILED -> notify(failure)
+                    OperationCenter.Outcome.FAILED -> {
+                        notify(failure)
+                        onFailed()
+                    }
                     OperationCenter.Outcome.DONE -> Unit
                 }
                 if (lockVaultWhenIdle) {
@@ -673,6 +714,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val MAX_QUERY_LENGTH = 128
         const val MAX_SHARED_FILES = 100
+        const val MAX_RECENTS_SHOWN = 6
         const val APK_MIME = "application/vnd.android.package-archive"
         const val TRASH_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
     }

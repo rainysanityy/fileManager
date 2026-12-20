@@ -20,6 +20,8 @@ data class Settings(
     val hideVault: Boolean = false,
     /** Whether the notification permission was requested already (it is asked once). */
     val notificationsAsked: Boolean = false,
+    /** Keep a short list of recently opened files for the start page. */
+    val rememberRecents: Boolean = true,
 )
 
 /** A handful of switches in app-private storage; excluded from every backup path by the manifest. */
@@ -42,6 +44,7 @@ class SettingsStore(context: Context) {
             incognitoKeyboard = prefs.getBoolean(KEY_INCOGNITO, defaults.incognitoKeyboard),
             hideVault = prefs.getBoolean(KEY_HIDE_VAULT, defaults.hideVault),
             notificationsAsked = prefs.getBoolean(KEY_NOTIFICATIONS_ASKED, defaults.notificationsAsked),
+            rememberRecents = prefs.getBoolean(KEY_REMEMBER_RECENTS, defaults.rememberRecents),
         )
     }
 
@@ -57,6 +60,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_INCOGNITO, next.incognitoKeyboard)
             .putBoolean(KEY_HIDE_VAULT, next.hideVault)
             .putBoolean(KEY_NOTIFICATIONS_ASKED, next.notificationsAsked)
+            .putBoolean(KEY_REMEMBER_RECENTS, next.rememberRecents)
             .apply()
         state = next
     }
@@ -71,5 +75,6 @@ class SettingsStore(context: Context) {
         const val KEY_INCOGNITO = "incognito_keyboard"
         const val KEY_HIDE_VAULT = "hide_vault"
         const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
+        const val KEY_REMEMBER_RECENTS = "remember_recents"
     }
 }

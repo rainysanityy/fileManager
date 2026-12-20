@@ -104,7 +104,7 @@ fun SettingsScreen(
             SectionHeader(stringResource(R.string.settings_security))
             SwitchRow(
                 index = 0,
-                count = 5,
+                count = 6,
                 title = stringResource(R.string.settings_screenshots),
                 summary = stringResource(
                     if (settings.appLock) R.string.settings_screenshots_forced else R.string.settings_screenshots_summary,
@@ -116,7 +116,7 @@ fun SettingsScreen(
             )
             SwitchRow(
                 index = 1,
-                count = 5,
+                count = 6,
                 title = stringResource(R.string.settings_lock),
                 summary = stringResource(
                     if (lockAvailable) R.string.settings_lock_summary else R.string.settings_lock_unavailable,
@@ -128,7 +128,7 @@ fun SettingsScreen(
             )
             SwitchRow(
                 index = 2,
-                count = 5,
+                count = 6,
                 title = stringResource(R.string.settings_recents),
                 summary = stringResource(R.string.settings_recents_summary),
                 checked = settings.hideFromRecents,
@@ -136,13 +136,21 @@ fun SettingsScreen(
             )
             SwitchRow(
                 index = 3,
-                count = 5,
+                count = 6,
+                title = stringResource(R.string.settings_history),
+                summary = stringResource(R.string.settings_history_summary),
+                checked = settings.rememberRecents,
+                onChange = vm::setRememberRecents,
+            )
+            SwitchRow(
+                index = 4,
+                count = 6,
                 title = stringResource(R.string.settings_incognito),
                 summary = stringResource(R.string.settings_incognito_summary),
                 checked = settings.incognitoKeyboard,
                 onChange = { on -> vm.settings.update { it.copy(incognitoKeyboard = on) } },
             )
-            Segment(index = 4, count = 5) {
+            Segment(index = 5, count = 6) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                     Text(stringResource(R.string.settings_autolock), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(2.dp))

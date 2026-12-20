@@ -1,5 +1,6 @@
 package app.securefiles.ui
 
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.securefiles.R
+import app.securefiles.data.RecentFile
 import app.securefiles.data.RootEntry
 import app.securefiles.data.Volume
 import app.securefiles.security.NameValidator
@@ -169,6 +171,31 @@ fun HomeScreen(
                 }
             }
 
+            val recents = vm.recents
+            if (recents.isNotEmpty()) {
+                item(key = "recents-header") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.recents_title),
+                            style = MaterialTheme.typography.titleLargeEmphasized,
+                            modifier = Modifier.weight(1f).padding(top = 28.dp, start = 8.dp, bottom = 12.dp),
+                        )
+                        TextButton(onClick = vm::clearRecents, modifier = Modifier.padding(top = 16.dp)) {
+                            Text(stringResource(R.string.recents_clear))
+                        }
+                    }
+                }
+                itemsIndexed(recents, key = { _, r -> "recent:" + r.volume + r.documentId }) { index, recent ->
+                    RecentRow(
+                        recent = recent,
+                        index = index,
+                        count = recents.size,
+                        onOpen = { vm.openRecent(recent) },
+                        modifier = Modifier.animateItem().padding(bottom = 3.dp),
+                    )
+                }
+            }
+
             // The section disappears with all files access. Grants made earlier stay
             // listed so they can still be revoked.
             if (!vm.allFilesAccess || folders.isNotEmpty()) {
@@ -209,6 +236,44 @@ fun HomeScreen(
                 TextButton(onClick = { revokeTarget = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun RecentRow(recent: RecentFile, index: Int, count: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = segmentShape(index, count)
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainer,
+        modifier = modifier.fillMaxWidth().clip(shape).clickable(onClick = onOpen).testTag("recent"),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShapeBadge(shape = MaterialShapes.Square.toShape(), container = colors.surfaceContainerHighest) {
+                Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = colors.onSurfaceVariant)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = NameValidator.displaySafe(recent.name),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = DateUtils.getRelativeTimeSpanString(
+                        recent.openedAt,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS,
+                    ).toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

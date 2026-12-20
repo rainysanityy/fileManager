@@ -19,6 +19,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Sperre bei Inaktivität (einstellbar), Inkognito-Tastatur
 - Mehrere Dateien auf einmal teilen; lange Vorgänge laufen mit Benachrichtigung im Hintergrund weiter
 - Ziehen zum Aktualisieren, Schnellscroll-Balken in langen Listen
+- Zuletzt geöffnete Dateien auf der Startseite (abschaltbar, leerbar, nie für Tresordateien)
 - Tresor von der Startseite ausblendbar; Wartezeit nach wiederholt abgebrochenen Entsperrversuchen
 - Durchsuchen mit Breadcrumbs, Mehrfachauswahl
 - Ordner/Datei anlegen, umbenennen, kopieren, verschieben, löschen (mit Abbruch)

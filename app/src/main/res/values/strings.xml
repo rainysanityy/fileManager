@@ -241,4 +241,9 @@
         <item quantity="one">Too many attempts. Wait %1$d second.</item>
         <item quantity="other">Too many attempts. Wait %1$d seconds.</item>
     </plurals>
+
+    <string name="recents_title">Recently opened</string>
+    <string name="recents_clear">Clear</string>
+    <string name="settings_history">Remember recently opened files</string>
+    <string name="settings_history_summary">Shows the last files you opened on the start page. Stored only in this app, never for vault files. Switching it off clears the list.</string>
 </resources>

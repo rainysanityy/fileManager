@@ -239,4 +239,9 @@
         <item quantity="one">Zu viele Versuche. Warte %1$d Sekunde.</item>
         <item quantity="other">Zu viele Versuche. Warte %1$d Sekunden.</item>
     </plurals>
+
+    <string name="recents_title">Zuletzt geöffnet</string>
+    <string name="recents_clear">Leeren</string>
+    <string name="settings_history">Zuletzt geöffnete Dateien merken</string>
+    <string name="settings_history_summary">Zeigt die zuletzt geöffneten Dateien auf der Startseite. Nur in dieser App gespeichert, nie für Tresordateien. Ausschalten leert die Liste.</string>
 </resources>
