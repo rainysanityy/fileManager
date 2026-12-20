@@ -110,4 +110,21 @@
     <string name="allfiles_grant">Open system setting</string>
     <string name="allfiles_manage">Manage all files access</string>
     <string name="root_full_access">All files access</string>
+
+    <string name="action_search">Search</string>
+    <string name="action_more">More</string>
+    <string name="action_select_all">All</string>
+    <string name="action_open_anyway">Open anyway</string>
+    <string name="search_hint">Search in this folder</string>
+    <string name="search_no_results">Nothing found.</string>
+    <string name="sort_name">Sort by name</string>
+    <string name="sort_date">Newest first</string>
+    <string name="sort_size">Largest first</string>
+    <string name="risky_title">Open this file?</string>
+    <string name="risky_deceptive_body">The name contains hidden control characters. The file may be something other than its name suggests.</string>
+    <string name="risky_apk_body">This is an installation package. Opening it starts the installation of an app. Only continue if you trust the source.</string>
+    <string name="hash_expected_label">Expected checksum</string>
+    <string name="hash_match">Matches.</string>
+    <string name="hash_mismatch">Does not match.</string>
+    <string name="settings_screenshots_forced">Always on while the app lock is enabled.</string>
 </resources>

@@ -73,8 +73,12 @@ fun SettingsScreen(vm: FilesViewModel, lockAvailable: Boolean, onToggleLock: (Bo
                 index = 0,
                 count = 2,
                 title = stringResource(R.string.settings_screenshots),
-                summary = stringResource(R.string.settings_screenshots_summary),
-                checked = settings.blockScreenshots,
+                summary = stringResource(
+                    if (settings.appLock) R.string.settings_screenshots_forced else R.string.settings_screenshots_summary,
+                ),
+                // The app lock implies capture blocking, so it cannot be switched off while locked.
+                checked = settings.blockScreenshots || settings.appLock,
+                enabled = !settings.appLock,
                 onChange = { on -> vm.settings.update { it.copy(blockScreenshots = on) } },
             )
             SwitchRow(

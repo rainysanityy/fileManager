@@ -1,5 +1,6 @@
 package app.securefiles
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -45,13 +46,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Harden the window before the first frame can be captured.
-        WindowHardening.apply(this, vm.settings.state.blockScreenshots)
+        WindowHardening.apply(this, mustBlockScreenshots())
         enableEdgeToEdge()
 
         setContent {
             val settings = vm.settings.state
-            LaunchedEffect(settings.blockScreenshots) {
-                WindowHardening.setScreenshotBlocking(this@MainActivity, settings.blockScreenshots)
+            LaunchedEffect(settings.blockScreenshots, settings.appLock) {
+                WindowHardening.setScreenshotBlocking(this@MainActivity, mustBlockScreenshots())
             }
 
             SecureFilesTheme(dynamicColor = settings.dynamicColor) {
@@ -138,7 +139,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * With the app lock on, capture is always blocked: otherwise the recents
+     * thumbnail taken while leaving the app would show what the lock hides.
+     */
+    private fun mustBlockScreenshots(): Boolean = vm.settings.state.blockScreenshots || vm.settings.state.appLock
+
     private fun unlock() {
+        if (!AppLock.isAvailable(this)) {
+            val keyguard = getSystemService(KeyguardManager::class.java)
+            if (keyguard != null && !keyguard.isDeviceSecure) {
+                // The screen lock was removed, which itself required the device
+                // credential. There is nothing left to authenticate against, so
+                // the app lock is switched off instead of locking the user out.
+                vm.settings.update { it.copy(appLock = false) }
+                vm.unlock()
+            }
+            return
+        }
         AppLock.authenticate(this, getString(R.string.lock_prompt_title), onSuccess = vm::unlock)
     }
 

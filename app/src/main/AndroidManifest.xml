@@ -40,10 +40,13 @@
             The launcher activity is the only exported component: no services,
             no receivers, and two non-exported providers (AndroidX init, FileProvider).
             The IPC attack surface is therefore MAIN/LAUNCHER and nothing else.
+            The empty task affinity keeps other apps from planting an activity
+            into this app's task (task hijacking).
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:taskAffinity=""
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

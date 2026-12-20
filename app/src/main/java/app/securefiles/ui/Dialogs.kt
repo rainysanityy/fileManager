@@ -34,6 +34,7 @@ import app.securefiles.R
 import app.securefiles.data.DocEntry
 import app.securefiles.security.NameValidator
 import app.securefiles.security.NameValidator.Problem
+import java.security.MessageDigest
 
 @Composable
 private fun problemText(problem: Problem): String = stringResource(
@@ -139,6 +140,14 @@ fun BusyDialog(busy: Busy, onCancel: () -> Unit) {
 
 @Composable
 fun HashDialog(result: HashResult, onDismiss: () -> Unit) {
+    var expected by remember { mutableStateOf("") }
+    // Whitespace and letter case are irrelevant for a hex digest.
+    val normalized = expected.filterNot { it.isWhitespace() }.lowercase()
+    val verdict: Boolean? = if (normalized.isEmpty()) {
+        null
+    } else {
+        MessageDigest.isEqual(normalized.toByteArray(), result.sha256.toByteArray())
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.hash_title)) },
@@ -160,6 +169,30 @@ fun HashDialog(result: HashResult, onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                Spacer(Modifier.height(16.dp))
+                // Paste the checksum published by the source to verify a download.
+                OutlinedTextField(
+                    value = expected,
+                    onValueChange = { expected = it.take(256) },
+                    label = { Text(stringResource(R.string.hash_expected_label)) },
+                    singleLine = true,
+                    isError = verdict == false,
+                    supportingText = {
+                        when (verdict) {
+                            true -> Text(
+                                stringResource(R.string.hash_match),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            false -> Text(stringResource(R.string.hash_mismatch))
+                            null -> Unit
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Ascii,
+                    ),
+                )
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },

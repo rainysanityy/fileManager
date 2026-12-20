@@ -30,10 +30,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -51,10 +56,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -86,6 +98,9 @@ fun BrowserScreen(
     var fabExpanded by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf<NameDialogMode?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    var riskyOpen by remember { mutableStateOf<DocEntry?>(null) }
+    val visible = vm.visibleEntries
 
     val selecting = vm.selection.isNotEmpty()
     val selected = if (selecting) vm.selectedEntries() else emptyList()
@@ -98,16 +113,20 @@ fun BrowserScreen(
             Column {
                 TopAppBar(
                     title = {
-                        Text(
-                            style = MaterialTheme.typography.titleLargeEmphasized,
-                            text = if (selecting) {
-                                pluralStringResource(R.plurals.selected_count, selected.size, selected.size)
-                            } else {
-                                NameValidator.displaySafe(vm.crumbs.lastOrNull()?.name.orEmpty())
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (vm.searching && !selecting) {
+                            SearchField(query = vm.query, onChange = vm::updateQuery)
+                        } else {
+                            Text(
+                                style = MaterialTheme.typography.titleLargeEmphasized,
+                                text = if (selecting) {
+                                    pluralStringResource(R.plurals.selected_count, selected.size, selected.size)
+                                } else {
+                                    NameValidator.displaySafe(vm.crumbs.lastOrNull()?.name.orEmpty())
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     },
                     navigationIcon = {
                         FilledTonalIconButton(
@@ -115,7 +134,7 @@ fun BrowserScreen(
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.padding(start = 8.dp, end = 4.dp),
                         ) {
-                            if (selecting) {
+                            if (selecting || vm.searching) {
                                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
                             } else {
                                 Icon(
@@ -126,14 +145,45 @@ fun BrowserScreen(
                         }
                     },
                     actions = {
-                        if (!selecting) {
-                            IconButton(onClick = vm::reload) {
-                                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.action_refresh))
+                        when {
+                            selecting -> TextButton(onClick = vm::selectAll) {
+                                Text(stringResource(R.string.action_select_all))
+                            }
+                            vm.searching -> Unit
+                            else -> {
+                                IconButton(onClick = vm::openSearch) {
+                                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search))
+                                }
+                                IconButton(onClick = { sortMenu = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                                }
+                                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                                    SortItem(R.string.sort_name, SortMode.NAME, vm.sortMode) {
+                                        vm.sortBy(it)
+                                        sortMenu = false
+                                    }
+                                    SortItem(R.string.sort_date, SortMode.DATE, vm.sortMode) {
+                                        vm.sortBy(it)
+                                        sortMenu = false
+                                    }
+                                    SortItem(R.string.sort_size, SortMode.SIZE, vm.sortMode) {
+                                        vm.sortBy(it)
+                                        sortMenu = false
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_refresh)) },
+                                        leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                                        onClick = {
+                                            sortMenu = false
+                                            vm.reload()
+                                        },
+                                    )
+                                }
                             }
                         }
                     },
                 )
-                if (!selecting) Breadcrumbs(vm.crumbs, onJump = vm::jumpTo)
+                if (!selecting && !vm.searching) Breadcrumbs(vm.crumbs, onJump = vm::jumpTo)
             }
         },
         floatingActionButton = {
@@ -244,21 +294,24 @@ fun BrowserScreen(
                 vm.loading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(96.dp))
                 vm.loadFailed -> CenterMessage(stringResource(R.string.browser_load_failed))
                 vm.entries.isEmpty() -> CenterMessage(stringResource(R.string.browser_empty))
+                visible.isEmpty() -> CenterMessage(stringResource(R.string.search_no_results))
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    itemsIndexed(vm.entries, key = { _, entry -> entry.documentId }) { index, entry ->
+                    itemsIndexed(visible, key = { _, entry -> entry.documentId }) { index, entry ->
                         EntryRow(
                             entry = entry,
                             index = index,
-                            count = vm.entries.size,
+                            count = visible.size,
                             selected = entry.documentId in vm.selection,
                             onClick = {
                                 when {
                                     selecting -> vm.toggleSelection(entry)
                                     entry.isDirectory -> vm.openDirectory(entry)
+                                    // Spoofed names and installable packages need a deliberate second tap.
+                                    isRisky(entry) -> riskyOpen = entry
                                     else -> onOpen(entry)
                                 }
                             },
@@ -310,8 +363,72 @@ fun BrowserScreen(
         )
     }
 
+    riskyOpen?.let { entry ->
+        val deceptive = NameValidator.isDeceptive(entry.name)
+        AlertDialog(
+            onDismissRequest = { riskyOpen = null },
+            icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text(stringResource(R.string.risky_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(NameValidator.displaySafe(entry.name), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(if (deceptive) R.string.risky_deceptive_body else R.string.risky_apk_body))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    riskyOpen = null
+                    onOpen(entry)
+                }) { Text(stringResource(R.string.action_open_anyway), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { riskyOpen = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
     vm.busy?.let { BusyDialog(it, onCancel = vm::cancelOperation) }
     vm.hashResult?.let { HashDialog(it, onDismiss = vm::dismissHash) }
+}
+
+private const val APK_MIME = "application/vnd.android.package-archive"
+private val PACKAGE_EXTENSIONS = setOf("apk", "apks", "apkm", "xapk")
+
+/** Files whose opening can mislead the user or start an installation. */
+private fun isRisky(entry: DocEntry): Boolean =
+    NameValidator.isDeceptive(entry.name) ||
+        entry.mimeType == APK_MIME ||
+        entry.name.substringAfterLast('.', "").lowercase() in PACKAGE_EXTENSIONS
+
+@Composable
+private fun SortItem(label: Int, mode: SortMode, current: SortMode, onPick: (SortMode) -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = {
+            if (mode == current) Icon(Icons.Filled.Check, contentDescription = null)
+        },
+        onClick = { onPick(mode) },
+    )
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TextField(
+        value = query,
+        onValueChange = onChange,
+        singleLine = true,
+        placeholder = { Text(stringResource(R.string.search_hint)) },
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        textStyle = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+    )
 }
 
 @Composable

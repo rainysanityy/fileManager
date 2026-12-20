@@ -106,7 +106,7 @@ fun HomeScreen(
             item(key = "posture") {
                 PostureCard(
                     scoped = !vm.allFilesAccess,
-                    screenshotsBlocked = vm.settings.state.blockScreenshots,
+                    screenshotsBlocked = vm.settings.state.blockScreenshots || vm.settings.state.appLock,
                     appLock = vm.settings.state.appLock,
                 )
             }

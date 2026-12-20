@@ -108,4 +108,21 @@
     <string name="allfiles_grant">Systemeinstellung öffnen</string>
     <string name="allfiles_manage">Zugriff auf alle Dateien verwalten</string>
     <string name="root_full_access">Vollzugriff</string>
+
+    <string name="action_search">Suchen</string>
+    <string name="action_more">Mehr</string>
+    <string name="action_select_all">Alle</string>
+    <string name="action_open_anyway">Trotzdem öffnen</string>
+    <string name="search_hint">In diesem Ordner suchen</string>
+    <string name="search_no_results">Nichts gefunden.</string>
+    <string name="sort_name">Nach Name sortieren</string>
+    <string name="sort_date">Neueste zuerst</string>
+    <string name="sort_size">Größte zuerst</string>
+    <string name="risky_title">Diese Datei öffnen?</string>
+    <string name="risky_deceptive_body">Der Name enthält versteckte Steuerzeichen. Die Datei kann etwas anderes sein, als ihr Name vermuten lässt.</string>
+    <string name="risky_apk_body">Das ist ein Installationspaket. Beim Öffnen startet die Installation einer App. Fahre nur fort, wenn du der Quelle vertraust.</string>
+    <string name="hash_expected_label">Erwartete Prüfsumme</string>
+    <string name="hash_match">Stimmt überein.</string>
+    <string name="hash_mismatch">Stimmt nicht überein.</string>
+    <string name="settings_screenshots_forced">Immer an, solange die App-Sperre aktiv ist.</string>
 </resources>

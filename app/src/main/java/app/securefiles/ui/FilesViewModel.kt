@@ -2,6 +2,7 @@ package app.securefiles.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import app.securefiles.data.DocumentRepository
 import app.securefiles.data.RootEntry
 import app.securefiles.data.SettingsStore
 import app.securefiles.data.Volume
+import app.securefiles.security.NameValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,6 +23,8 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 enum class Screen { HOME, BROWSER, SETTINGS }
+
+enum class SortMode { NAME, DATE, SIZE }
 
 /** One level of the breadcrumb trail. */
 data class Crumb(val documentId: String, val name: String)
@@ -66,6 +70,25 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var loadFailed by mutableStateOf(false)
         private set
+
+    var searching by mutableStateOf(false)
+        private set
+    var query by mutableStateOf("")
+        private set
+    var sortMode by mutableStateOf(SortMode.NAME)
+        private set
+
+    /** What the list shows: [entries] filtered by [query] and ordered by [sortMode], folders first. */
+    val visibleEntries: List<DocEntry> by derivedStateOf {
+        val needle = query.trim()
+        val filtered = if (needle.isEmpty()) entries else entries.filter { it.name.contains(needle, ignoreCase = true) }
+        val order: Comparator<DocEntry> = when (sortMode) {
+            SortMode.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            SortMode.DATE -> compareByDescending { it.lastModified }
+            SortMode.SIZE -> compareByDescending { it.size }
+        }
+        filtered.sortedWith(compareByDescending<DocEntry> { it.isDirectory }.then(order))
+    }
 
     /** Selected document IDs within the current directory. */
     var selection by mutableStateOf<Set<String>>(emptySet())
@@ -126,7 +149,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         repo.releaseRoot(root.volume)
         if (pendingPaste?.sourceVolume == root.volume) pendingPaste = null
         refreshRoots()
-        notify(R.string.msg_access_revoked, root.name)
+        notify(R.string.msg_access_revoked, NameValidator.displaySafe(root.name))
     }
 
     // ------------------------------------------------------------ navigation
@@ -138,6 +161,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun openRoot(root: RootEntry) {
         currentVolume = root.volume
         crumbs = listOf(Crumb(root.rootDocumentId, root.name))
+        closeSearch()
         screen = Screen.BROWSER
         reload()
     }
@@ -145,12 +169,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun openDirectory(entry: DocEntry) {
         if (!entry.isDirectory) return
         crumbs = crumbs + Crumb(entry.documentId, entry.name)
+        closeSearch()
         reload()
     }
 
     fun jumpTo(index: Int) {
         if (index !in crumbs.indices || index == crumbs.lastIndex) return
         crumbs = crumbs.take(index + 1)
+        closeSearch()
         reload()
     }
 
@@ -159,6 +185,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         when {
             screen == Screen.SETTINGS -> screen = Screen.HOME
             selection.isNotEmpty() -> selection = emptySet()
+            searching -> closeSearch()
             crumbs.size > 1 -> {
                 crumbs = crumbs.dropLast(1)
                 reload()
@@ -200,6 +227,30 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSelection() {
         selection = emptySet()
+    }
+
+    fun selectAll() {
+        selection = visibleEntries.map { it.documentId }.toSet()
+    }
+
+    // ---------------------------------------------------------- search, sort
+
+    fun openSearch() {
+        searching = true
+    }
+
+    fun closeSearch() {
+        searching = false
+        query = ""
+    }
+
+    fun updateQuery(value: String) {
+        // Bounded: the query is only ever matched against names in memory.
+        query = value.take(MAX_QUERY_LENGTH)
+    }
+
+    fun sortBy(mode: SortMode) {
+        sortMode = mode
     }
 
     fun selectedEntries(): List<DocEntry> = entries.filter { it.documentId in selection }
@@ -304,6 +355,10 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Runs one long operation at a time, with progress, cancellation and uniform error reporting. */
+    private companion object {
+        const val MAX_QUERY_LENGTH = 128
+    }
+
     private fun runOperation(
         title: String,
         failure: Int,
