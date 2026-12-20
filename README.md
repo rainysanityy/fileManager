@@ -13,7 +13,8 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Optional: Zugriff auf alle Dateien, um den System-Dateimanager zu ersetzen
 - Durchsuchen mit Breadcrumbs, Mehrfachauswahl
 - Ordner/Datei anlegen, umbenennen, kopieren, verschieben, löschen (mit Abbruch)
-- SHA-256-Prüfsumme einer Datei
+- Suche im Ordner, Sortierung nach Name, Datum oder Größe, „Alle auswählen“
+- SHA-256-Prüfsumme einer Datei, mit Abgleich gegen eine erwartete Prüfsumme
 - Öffnen und Teilen über die Systemauswahl
 - Optionale App-Sperre, Screenshot-Schutz, dynamische Farben
 
@@ -30,12 +31,15 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Namensprüfung | Traversal, Trennzeichen, NUL, Steuerzeichen, Bidi-/Zero-Width-Zeichen (Endungs-Spoofing) werden abgelehnt bzw. sichtbar gemacht |
 | Sichere Weitergabe | Nur `content://` (nie `file://`), einmaliges Leserecht für genau eine Datei, immer Systemauswahl |
 | Datenverlust vermeiden | Verschieben löscht die Quelle erst nach geschriebener und synchronisierter Kopie; abgebrochene Kopien werden entfernt |
+| Riskantes Öffnen | Dateien mit gefälschtem Namen und Installationspakete (APK) brauchen eine ausdrückliche Bestätigung |
+| Task-Hijacking | Leere Task-Affinität, `allowCrossUidActivitySwitchFromBelow="false"` |
 | Tapjacking | `setHideOverlayWindows(true)` und `filterTouchesWhenObscured` |
 | Bildschirminhalt | `FLAG_SECURE` und leere Vorschau in „Letzte Apps“ (Standard: an) |
-| App-Sperre | Plattform-`BiometricPrompt`, nur starke Biometrie (Klasse 3) oder Gerätesperre |
+| App-Sperre | Plattform-`BiometricPrompt`, nur starke Biometrie (Klasse 3) oder Gerätesperre; erzwingt den Screenshot-Schutz, damit die Vorschau in „Letzte Apps“ nichts verrät |
 | Kein Abfluss | Backups und Geräteübertragung ausgeschlossen, keine Logs im Release, App schreibt nie in die Zwischenablage |
 | Speichersicherheit | `memtagMode="sync"` (MTE), kein nativer Code |
-| Lieferkette | Nur AndroidX-Compose-Abhängigkeiten, feste Repositories, kein Abhängigkeits-Blob im APK, R8 aktiv |
+| Lieferkette | Nur AndroidX-Abhängigkeiten, feste Repositories, jede Build-Abhängigkeit per SHA-256 geprüft (`gradle/verification-metadata.xml`), GitHub Actions auf Commit-SHA fixiert, kein Abhängigkeits-Blob im APK, R8 aktiv |
+| Release-Sperre | Die CI bricht ab, wenn die fertige APK Berechtigungen oder Komponenten außerhalb der Liste in `ci/verify_apk.py` enthält |
 
 ### Grenzen
 
@@ -48,8 +52,10 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Die Systemauswahl für „Datei öffnen/speichern“ in anderen Apps bleibt die des Systems;
   die lässt sich von keiner App ersetzen.
 - Gelöschte Dateien werden nicht sicher überschrieben (auf Flash-Speicher nicht zuverlässig möglich).
-- Noch offen: Gradle-Abhängigkeitsprüfung (`gradle/verification-metadata.xml`), SHA-256 der
-  Gradle-Distribution im Wrapper, auf Commit-SHA fixierte GitHub Actions, `targetSdk` 37, Suche.
+- Die Prüfsummen der Abhängigkeiten wurden beim ersten CI-Build übernommen (Vertrauen beim
+  ersten Abruf) und auf Linux erzeugt. Nach einem Versions-Update oder für Builds auf einem
+  anderen Betriebssystem: `./gradlew --write-verification-metadata sha256 assembleRelease`.
+- Noch offen: SHA-256 der Gradle-Distribution im Wrapper, `targetSdk` 37.
 
 ## Bauen
 
