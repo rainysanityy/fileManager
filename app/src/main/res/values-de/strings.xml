@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_refresh">Aktualisieren</string>
+    <string name="action_new">Neu</string>
+    <string name="action_copy">Kopieren</string>
+    <string name="action_move">Verschieben</string>
+    <string name="action_rename">Umbenennen</string>
+    <string name="action_share">Teilen</string>
+    <string name="action_hash">SHA-256-Prüfsumme</string>
+    <string name="action_delete">Löschen</string>
+    <string name="state_on">Aktiv</string>
+    <string name="state_off">Inaktiv</string>
+
+    <string name="home_subtitle">Kein Netzwerk · kein Vollzugriff auf den Speicher</string>
+    <string name="home_grant_folder">Ordner freigeben</string>
+    <string name="home_granted_header">Freigegebene Ordner</string>
+    <string name="home_empty">Noch kein Ordner freigegeben. Diese App sieht nur die Ordner, die du ihr ausdrücklich übergibst.</string>
+    <string name="root_read_only">Nur lesen</string>
+
+    <string name="posture_title">Sicherheitsstatus</string>
+    <string name="posture_no_network">Keine Netzwerkberechtigung</string>
+    <string name="posture_scoped">Zugriff nur auf freigegebene Ordner</string>
+    <string name="posture_no_backup">Von Backups und Geräteübertragung ausgeschlossen</string>
+    <string name="posture_screenshots">Screenshots und Bildschirmaufnahme blockiert</string>
+    <string name="posture_lock">App-Sperre</string>
+
+    <string name="revoke_title">Zugriff entziehen</string>
+    <string name="revoke_body">Zugriff auf „%1$s“ entziehen? Die Dateien selbst bleiben unberührt.</string>
+    <string name="revoke_confirm">Entziehen</string>
+
+    <string name="new_folder">Neuer Ordner</string>
+    <string name="new_file">Neue Datei</string>
+    <string name="browser_empty">Dieser Ordner ist leer.</string>
+    <string name="browser_load_failed">Dieser Ordner konnte nicht gelesen werden.</string>
+    <string name="entry_deceptive">Name enthält versteckte Steuerzeichen</string>
+
+    <plurals name="selected_count">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <plurals name="paste_copy">
+        <item quantity="one">%1$d Element hierher kopieren</item>
+        <item quantity="other">%1$d Elemente hierher kopieren</item>
+    </plurals>
+    <plurals name="paste_move">
+        <item quantity="one">%1$d Element hierher verschieben</item>
+        <item quantity="other">%1$d Elemente hierher verschieben</item>
+    </plurals>
+    <plurals name="delete_title">
+        <item quantity="one">%1$d Element löschen?</item>
+        <item quantity="other">%1$d Elemente löschen?</item>
+    </plurals>
+    <string name="delete_body">Das lässt sich nicht rückgängig machen. Ordner werden mit ihrem gesamten Inhalt gelöscht.</string>
+
+    <string name="name_empty">Der Name darf nicht leer sein.</string>
+    <string name="name_too_long">Der Name ist zu lang (maximal 255 Bytes).</string>
+    <string name="name_reserved">Dieser Name ist reserviert.</string>
+    <string name="name_separator">Der Name darf weder / noch \\ enthalten.</string>
+    <string name="name_invisible">Der Name enthält unsichtbare Zeichen oder Steuerzeichen.</string>
+    <string name="name_forbidden">Nicht erlaubt: \" * : &lt; &gt; ? |</string>
+    <string name="name_edges">Keine Leerzeichen am Anfang oder Ende, kein Punkt am Ende.</string>
+
+    <string name="busy_creating">Wird erstellt …</string>
+    <string name="busy_renaming">Wird umbenannt …</string>
+    <string name="busy_deleting">Wird gelöscht …</string>
+    <string name="busy_copying">Wird kopiert …</string>
+    <string name="busy_moving">Wird verschoben …</string>
+    <string name="busy_hashing">Prüfsumme wird berechnet …</string>
+
+    <string name="msg_grant_rejected">Dieser Ordner kann nicht freigegeben werden.</string>
+    <string name="msg_access_revoked">Zugriff auf „%1$s“ entzogen.</string>
+    <string name="msg_create_failed">Erstellen fehlgeschlagen.</string>
+    <string name="msg_rename_failed">Umbenennen fehlgeschlagen.</string>
+    <string name="msg_delete_failed">Es konnte nicht alles gelöscht werden.</string>
+    <string name="msg_copy_failed">Kopieren fehlgeschlagen. Unvollständige Dateien wurden entfernt.</string>
+    <string name="msg_move_failed">Verschieben fehlgeschlagen. Die Originale sind erhalten.</string>
+    <string name="msg_hash_failed">Die Prüfsumme konnte nicht berechnet werden.</string>
+    <string name="msg_paste_into_self">Ein Ordner kann nicht in sich selbst abgelegt werden.</string>
+    <string name="msg_cancelled">Abgebrochen.</string>
+    <string name="msg_no_app">Keine App kann diese Datei öffnen.</string>
+
+    <string name="hash_title">SHA-256</string>
+
+    <string name="lock_title">Gesperrt</string>
+    <string name="lock_body">Authentifiziere dich, um deine Dateien zu sehen.</string>
+    <string name="lock_unlock">Entsperren</string>
+    <string name="lock_prompt_title">Secure Files entsperren</string>
+
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_security">Sicherheit</string>
+    <string name="settings_display">Anzeige</string>
+    <string name="settings_screenshots">Screenshots blockieren</string>
+    <string name="settings_screenshots_summary">Hält die App aus Screenshots, Aufnahmen, Bildschirmübertragung und der Vorschau der letzten Apps heraus.</string>
+    <string name="settings_lock">App-Sperre</string>
+    <string name="settings_lock_summary">Verlangt starke Biometrie oder die Gerätesperre, sobald die App in den Vordergrund kommt.</string>
+    <string name="settings_lock_unavailable">Richte zuerst eine Displaysperre auf dem Gerät ein.</string>
+    <string name="settings_hidden">Versteckte Dateien anzeigen</string>
+    <string name="settings_hidden_summary">Zeigt auch Einträge, deren Name mit einem Punkt beginnt.</string>
+    <string name="settings_dynamic">Dynamische Farben</string>
+    <string name="settings_dynamic_summary">Übernimmt die Farbpalette vom Hintergrundbild.</string>
+</resources>

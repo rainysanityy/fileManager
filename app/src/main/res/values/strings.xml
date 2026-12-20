@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Secure Files</string>
+
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_new">New</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_move">Move</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_share">Share</string>
+    <string name="action_hash">SHA-256 checksum</string>
+    <string name="action_delete">Delete</string>
+    <string name="state_on">Active</string>
+    <string name="state_off">Inactive</string>
+
+    <string name="home_subtitle">No network · no broad storage access</string>
+    <string name="home_grant_folder">Grant folder</string>
+    <string name="home_granted_header">Granted folders</string>
+    <string name="home_empty">No folder granted yet. This app only sees the folders you explicitly hand to it.</string>
+    <string name="root_read_only">Read-only</string>
+
+    <string name="posture_title">Security posture</string>
+    <string name="posture_no_network">No network permission</string>
+    <string name="posture_scoped">Access limited to granted folders</string>
+    <string name="posture_no_backup">Excluded from backups and device transfer</string>
+    <string name="posture_screenshots">Screenshots and screen recording blocked</string>
+    <string name="posture_lock">App lock</string>
+
+    <string name="revoke_title">Revoke access</string>
+    <string name="revoke_body">Revoke access to “%1$s”? The files themselves are not touched.</string>
+    <string name="revoke_confirm">Revoke</string>
+
+    <string name="new_folder">New folder</string>
+    <string name="new_file">New file</string>
+    <string name="browser_empty">This folder is empty.</string>
+    <string name="browser_load_failed">This folder could not be read.</string>
+    <string name="entry_deceptive">Name contains hidden control characters</string>
+
+    <plurals name="selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="paste_copy">
+        <item quantity="one">Copy %1$d item here</item>
+        <item quantity="other">Copy %1$d items here</item>
+    </plurals>
+    <plurals name="paste_move">
+        <item quantity="one">Move %1$d item here</item>
+        <item quantity="other">Move %1$d items here</item>
+    </plurals>
+    <plurals name="delete_title">
+        <item quantity="one">Delete %1$d item?</item>
+        <item quantity="other">Delete %1$d items?</item>
+    </plurals>
+    <string name="delete_body">This cannot be undone. Folders are deleted with everything inside.</string>
+
+    <string name="name_empty">Name must not be empty.</string>
+    <string name="name_too_long">Name is too long (255 bytes maximum).</string>
+    <string name="name_reserved">This name is reserved.</string>
+    <string name="name_separator">Name must not contain / or \\.</string>
+    <string name="name_invisible">Name contains invisible or control characters.</string>
+    <string name="name_forbidden">Not allowed: \" * : &lt; &gt; ? |</string>
+    <string name="name_edges">No spaces at the start or end, no trailing dot.</string>
+
+    <string name="busy_creating">Creating…</string>
+    <string name="busy_renaming">Renaming…</string>
+    <string name="busy_deleting">Deleting…</string>
+    <string name="busy_copying">Copying…</string>
+    <string name="busy_moving">Moving…</string>
+    <string name="busy_hashing">Computing checksum…</string>
+
+    <string name="msg_grant_rejected">This folder cannot be granted.</string>
+    <string name="msg_access_revoked">Access to “%1$s” revoked.</string>
+    <string name="msg_create_failed">Could not create.</string>
+    <string name="msg_rename_failed">Could not rename.</string>
+    <string name="msg_delete_failed">Could not delete everything.</string>
+    <string name="msg_copy_failed">Copying failed. Incomplete files were removed.</string>
+    <string name="msg_move_failed">Moving failed. The originals were kept.</string>
+    <string name="msg_hash_failed">Could not compute the checksum.</string>
+    <string name="msg_paste_into_self">A folder cannot be placed inside itself.</string>
+    <string name="msg_cancelled">Cancelled.</string>
+    <string name="msg_no_app">No app can open this file.</string>
+
+    <string name="hash_title">SHA-256</string>
+
+    <string name="lock_title">Locked</string>
+    <string name="lock_body">Authenticate to see your files.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Secure Files</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_security">Security</string>
+    <string name="settings_display">Display</string>
+    <string name="settings_screenshots">Block screenshots</string>
+    <string name="settings_screenshots_summary">Keeps the app out of screenshots, recordings, casting and the recents preview.</string>
+    <string name="settings_lock">App lock</string>
+    <string name="settings_lock_summary">Require strong biometrics or the device credential whenever the app comes to the foreground.</string>
+    <string name="settings_lock_unavailable">Set a screen lock on the device first.</string>
+    <string name="settings_hidden">Show hidden files</string>
+    <string name="settings_hidden_summary">Include entries whose name starts with a dot.</string>
+    <string name="settings_dynamic">Dynamic colour</string>
+    <string name="settings_dynamic_summary">Take the palette from the wallpaper.</string>
+</resources>
