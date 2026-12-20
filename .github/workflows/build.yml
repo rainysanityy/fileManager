@@ -2,11 +2,17 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
-# The workflow only reads the repository; it cannot push, tag or release.
+# contents: write is needed only to publish the build output to the
+# `ci-output` branch. The workflow never touches `main`.
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -15,21 +21,80 @@ jobs:
     steps:
       # For production use, pin every action to a full commit SHA.
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
-      - name: Lint
-        run: ./gradlew --no-daemon lintDebug
-      - name: Assemble
-        run: ./gradlew --no-daemon assembleDebug assembleRelease
+
+      - name: Test, lint, assemble
+        id: build
+        run: |
+          set +e
+          ./gradlew --no-daemon --continue --console=plain \
+            testDebugUnitTest lintDebug assembleRelease > build.log 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          tail -n 80 build.log
+
+      - name: Sign release APK
+        if: steps.build.outputs.exit == '0'
+        env:
+          KEYSTORE_B64: ${{ secrets.SECUREFILES_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SECUREFILES_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SECUREFILES_KEY_ALIAS }}
+        run: |
+          set -eu
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "signing=repository secret" > signing.txt
+          else
+            # No key configured: create a throwaway key so the APK is installable.
+            # Every build then has a different signature (no in-place updates).
+            KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_ALIAS=ephemeral
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" \
+              -alias "$KEY_ALIAS" -keyalg EC -groupname secp256r1 -validity 10000 \
+              -dname "CN=Secure Files ephemeral CI key"
+            echo "signing=ephemeral CI key (set SECUREFILES_KEYSTORE_B64 for a stable one)" > signing.txt
+          fi
+          BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          UNSIGNED="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" --ks-key-alias "$KEY_ALIAS" \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+            --out SecureFiles.apk "$UNSIGNED"
+          "$BUILD_TOOLS/apksigner" verify --print-certs SecureFiles.apk | tee -a signing.txt
+          sha256sum SecureFiles.apk | tee SecureFiles.apk.sha256
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Publish output to ci-output branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/out"
+          for f in build.log signing.txt SecureFiles.apk SecureFiles.apk.sha256 \
+                   app/build/reports/lint-results-debug.txt; do
+            if [ -f "$f" ]; then cp "$f" "$RUNNER_TEMP/out/"; fi
+          done
+          echo "$GITHUB_SHA" > "$RUNNER_TEMP/out/commit.txt"
+          cd "$RUNNER_TEMP/out"
+          git init -q -b ci-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build output for $GITHUB_SHA"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-output
+
       - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.exit == '0'
         with:
           name: securefiles-apk
-          path: app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
+          path: |
+            SecureFiles.apk
+            SecureFiles.apk.sha256
+
+      - name: Fail if the build failed
+        if: steps.build.outputs.exit != '0'
+        run: exit 1
