@@ -12,9 +12,13 @@ data class Settings(
     val showHidden: Boolean = false,
     val dynamicColor: Boolean = true,
     val hideFromRecents: Boolean = false,
+    /** Minutes without interaction before app and vault lock; 0 switches the timer off. */
+    val autoLockMinutes: Int = 5,
+    /** Ask the keyboard not to learn from or store what is typed in this app. */
+    val incognitoKeyboard: Boolean = true,
 )
 
-/** A handful of booleans in app-private storage; excluded from every backup path by the manifest. */
+/** A handful of switches in app-private storage; excluded from every backup path by the manifest. */
 class SettingsStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -30,6 +34,8 @@ class SettingsStore(context: Context) {
             showHidden = prefs.getBoolean(KEY_HIDDEN, defaults.showHidden),
             dynamicColor = prefs.getBoolean(KEY_DYNAMIC, defaults.dynamicColor),
             hideFromRecents = prefs.getBoolean(KEY_RECENTS, defaults.hideFromRecents),
+            autoLockMinutes = prefs.getInt(KEY_AUTO_LOCK, defaults.autoLockMinutes).coerceIn(0, 60),
+            incognitoKeyboard = prefs.getBoolean(KEY_INCOGNITO, defaults.incognitoKeyboard),
         )
     }
 
@@ -41,6 +47,8 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_HIDDEN, next.showHidden)
             .putBoolean(KEY_DYNAMIC, next.dynamicColor)
             .putBoolean(KEY_RECENTS, next.hideFromRecents)
+            .putInt(KEY_AUTO_LOCK, next.autoLockMinutes)
+            .putBoolean(KEY_INCOGNITO, next.incognitoKeyboard)
             .apply()
         state = next
     }
@@ -51,5 +59,7 @@ class SettingsStore(context: Context) {
         const val KEY_HIDDEN = "show_hidden"
         const val KEY_DYNAMIC = "dynamic_color"
         const val KEY_RECENTS = "hide_from_recents"
+        const val KEY_AUTO_LOCK = "auto_lock_minutes"
+        const val KEY_INCOGNITO = "incognito_keyboard"
     }
 }

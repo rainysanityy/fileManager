@@ -115,7 +115,6 @@
     <string name="sort_size">Größte zuerst</string>
     <string name="risky_title">Diese Datei öffnen?</string>
     <string name="risky_deceptive_body">Der Name enthält versteckte Steuerzeichen. Die Datei kann etwas anderes sein, als ihr Name vermuten lässt.</string>
-    <string name="risky_apk_body">Das ist ein Installationspaket. Beim Öffnen startet die Installation einer App. Fahre nur fort, wenn du der Quelle vertraust.</string>
     <string name="hash_expected_label">Erwartete Prüfsumme</string>
     <string name="hash_match">Stimmt überein.</string>
     <string name="hash_mismatch">Stimmt nicht überein.</string>
@@ -153,4 +152,80 @@
     <string name="about_version">Version</string>
     <string name="about_fingerprint">Signaturzertifikat (SHA-256)</string>
     <string name="about_fingerprint_hint">Vergleiche ihn mit dem Fingerabdruck, der zum Build veröffentlicht ist. Stimmt er überein, ist diese Installation echt.</string>
+
+    <string name="action_move_to_trash">In den Papierkorb</string>
+    <string name="action_delete_forever">Endgültig löschen</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="delete_trash_body">Im Papierkorb lassen sich die Elemente 30 Tage lang wiederherstellen.</string>
+    <string name="delete_forever_title">Endgültig löschen?</string>
+
+    <string name="trash_title">Papierkorb</string>
+    <string name="trash_subtitle">Wird nach 30 Tagen automatisch geleert</string>
+    <string name="trash_is_empty">Der Papierkorb ist leer.</string>
+    <string name="trash_empty_action">Leeren</string>
+    <string name="trash_empty_title">Papierkorb leeren?</string>
+    <string name="trash_deleted_on">Gelöscht am %1$s</string>
+    <plurals name="trash_count">
+        <item quantity="one">%1$d Element</item>
+        <item quantity="other">%1$d Elemente</item>
+    </plurals>
+    <string name="busy_restoring">Wird wiederhergestellt …</string>
+    <string name="msg_restore_failed">Wiederherstellen fehlgeschlagen.</string>
+
+    <string name="vault_title">Tresor</string>
+    <string name="vault_state_new">Verschlüsselten Ordner einrichten</string>
+    <string name="vault_state_locked">Gesperrt · verschlüsselt</string>
+    <string name="vault_state_open">Entsperrt</string>
+    <string name="vault_prompt_title">Tresor entsperren</string>
+    <string name="vault_needs_lock">Der Tresor braucht eine Displaysperre auf diesem Gerät.</string>
+    <string name="vault_unlock_failed">Der Tresor konnte nicht entsperrt werden.</string>
+    <string name="vault_key_lost">Der Tresorschlüssel existiert auf diesem Gerät nicht mehr. Der Inhalt lässt sich nicht entschlüsseln.</string>
+    <string name="vault_setup_title">Tresor einrichten</string>
+    <string name="vault_setup_body">Dateien, die du in den Tresor verschiebst, werden mit AES-256 verschlüsselt und im privaten Speicher dieser App abgelegt, einschließlich ihrer Namen. Den Schlüssel hält die Sicherheitshardware des Geräts; sie gibt ihn nur frei, nachdem du dich authentifiziert hast.</string>
+    <string name="vault_setup_loss">Der Inhalt ist endgültig verloren, wenn du die App deinstallierst, ihre Daten löschst oder die Displaysperre des Geräts entfernst. Der Tresor ist in keinem Backup enthalten. Bewahre eine Kopie von allem auf, was du nicht verlieren darfst.</string>
+    <string name="vault_setup_confirm">Einrichten</string>
+
+    <string name="busy_checking">Wird geprüft …</string>
+    <string name="busy_preparing">Wird vorbereitet …</string>
+    <string name="busy_extracting">Wird entpackt …</string>
+    <string name="msg_open_failed">Die Datei konnte nicht gelesen werden.</string>
+    <string name="msg_extract_failed">Entpacken fehlgeschlagen oder aus Sicherheitsgründen abgebrochen. Es wurde nichts zurückgelassen.</string>
+    <string name="risky_mismatch_body">Der Inhalt passt nicht zur Dateiendung. Er sieht aus wie: %1$s.</string>
+
+    <string name="zip_title">ZIP-Archiv</string>
+    <string name="zip_body">Hier in einen neuen Ordner entpacken? Pfade, die aus dem Ordner ausbrechen wollen, und Archive, die sich beim Entpacken aufblähen, werden abgelehnt.</string>
+    <string name="zip_extract_here">Hier entpacken</string>
+    <string name="zip_open_with">Mit anderer App öffnen</string>
+
+    <string name="share_meta_title">Bild teilen</string>
+    <string name="share_meta_body">Fotos können Standort, Zeitpunkt und Gerät der Aufnahme enthalten. Du kannst eine Kopie ohne diese Angaben teilen; das Bild selbst bleibt unverändert.</string>
+    <string name="share_meta_remove">Ohne Metadaten teilen</string>
+    <string name="share_meta_keep">Unverändert teilen</string>
+
+    <string name="apk_title">Installationspaket</string>
+    <string name="apk_unreadable">Das Paket konnte nicht gelesen werden. Es ist beschädigt oder kein echtes App-Paket.</string>
+    <string name="apk_package">Paket</string>
+    <string name="apk_version">Version</string>
+    <string name="apk_sdk">Android-Versionen</string>
+    <string name="apk_sdk_value">Mindestens API %1$d · Ziel-API %2$d</string>
+    <string name="apk_signer">Signaturzertifikat (SHA-256)</string>
+    <string name="apk_no_signature">Die Signatur konnte nicht gelesen werden.</string>
+    <plurals name="apk_permissions">
+        <item quantity="one">%1$d angeforderte Berechtigung</item>
+        <item quantity="other">%1$d angeforderte Berechtigungen</item>
+    </plurals>
+    <string name="apk_hint">Vergleiche das Zertifikat mit dem, das der Entwickler veröffentlicht. „Weiter“ übergibt das Paket an den System-Installer.</string>
+    <string name="apk_install">Weiter zum Installer</string>
+
+    <string name="settings_incognito">Inkognito-Tastatur</string>
+    <string name="settings_incognito_summary">Bittet die Tastatur, Dateinamen und Suchbegriffe aus dieser App nicht zu lernen oder zu speichern.</string>
+    <string name="settings_autolock">Sperre bei Inaktivität</string>
+    <string name="settings_autolock_summary">Sperrt den Tresor und, falls aktiv, die App. Beim Verlassen der App wird immer sofort gesperrt.</string>
+    <string name="autolock_off">Aus</string>
+    <plurals name="autolock_minutes">
+        <item quantity="one">%1$d Min.</item>
+        <item quantity="other">%1$d Min.</item>
+    </plurals>
+    <string name="info_vault_t">Verschlüsselter Tresor</string>
+    <string name="info_vault_b">Tresordateien und ihre Namen sind mit AES-256-GCM verschlüsselt. Der Schlüssel liegt in der Sicherheitshardware des Geräts und braucht deine Authentifizierung. Beim Öffnen einer Tresordatei entsteht eine entschlüsselte Kopie im privaten Cache der App; sie wird gelöscht, sobald du zurückkehrst.</string>
 </resources>

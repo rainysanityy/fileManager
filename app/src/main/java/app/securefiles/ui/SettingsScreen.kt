@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -100,7 +102,7 @@ fun SettingsScreen(
             SectionHeader(stringResource(R.string.settings_security))
             SwitchRow(
                 index = 0,
-                count = 3,
+                count = 5,
                 title = stringResource(R.string.settings_screenshots),
                 summary = stringResource(
                     if (settings.appLock) R.string.settings_screenshots_forced else R.string.settings_screenshots_summary,
@@ -112,7 +114,7 @@ fun SettingsScreen(
             )
             SwitchRow(
                 index = 1,
-                count = 3,
+                count = 5,
                 title = stringResource(R.string.settings_lock),
                 summary = stringResource(
                     if (lockAvailable) R.string.settings_lock_summary else R.string.settings_lock_unavailable,
@@ -124,12 +126,49 @@ fun SettingsScreen(
             )
             SwitchRow(
                 index = 2,
-                count = 3,
+                count = 5,
                 title = stringResource(R.string.settings_recents),
                 summary = stringResource(R.string.settings_recents_summary),
                 checked = settings.hideFromRecents,
                 onChange = { on -> vm.settings.update { it.copy(hideFromRecents = on) } },
             )
+            SwitchRow(
+                index = 3,
+                count = 5,
+                title = stringResource(R.string.settings_incognito),
+                summary = stringResource(R.string.settings_incognito_summary),
+                checked = settings.incognitoKeyboard,
+                onChange = { on -> vm.settings.update { it.copy(incognitoKeyboard = on) } },
+            )
+            Segment(index = 4, count = 5) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Text(stringResource(R.string.settings_autolock), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.settings_autolock_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (minutes in listOf(0, 1, 5, 15)) {
+                            FilterChip(
+                                selected = settings.autoLockMinutes == minutes,
+                                onClick = { vm.settings.update { it.copy(autoLockMinutes = minutes) } },
+                                label = {
+                                    Text(
+                                        if (minutes == 0) {
+                                            stringResource(R.string.autolock_off)
+                                        } else {
+                                            pluralStringResource(R.plurals.autolock_minutes, minutes, minutes)
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
 
             SectionHeader(stringResource(R.string.settings_storage))
             Segment(index = 0, count = 1) {
@@ -171,6 +210,7 @@ fun SettingsScreen(
                 R.string.info_network_t to R.string.info_network_b,
                 R.string.info_scope_t to R.string.info_scope_b,
                 R.string.info_paths_t to R.string.info_paths_b,
+                R.string.info_vault_t to R.string.info_vault_b,
                 R.string.info_overwrite_t to R.string.info_overwrite_b,
                 R.string.info_share_t to R.string.info_share_b,
                 R.string.info_names_t to R.string.info_names_b,

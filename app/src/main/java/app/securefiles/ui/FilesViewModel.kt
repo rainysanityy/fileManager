@@ -13,8 +13,13 @@ import app.securefiles.data.DocEntry
 import app.securefiles.data.DocumentRepository
 import app.securefiles.data.RootEntry
 import app.securefiles.data.SettingsStore
+import app.securefiles.data.TrashItem
 import app.securefiles.data.Volume
+import app.securefiles.security.ApkReport
+import app.securefiles.security.MetadataStripper
 import app.securefiles.security.NameValidator
+import app.securefiles.security.TypeSniffer
+import app.securefiles.security.VaultKeystore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,7 +27,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-enum class Screen { HOME, BROWSER, SETTINGS }
+enum class Screen { HOME, BROWSER, TRASH, SETTINGS }
 
 enum class SortMode { NAME, DATE, SIZE }
 
@@ -41,6 +46,31 @@ data class Busy(val title: String, val detail: String)
 
 data class HashResult(val name: String, val sha256: String)
 
+/** A decision the user has to take before a file is opened or shared. */
+sealed interface OpenPrompt {
+    val entry: DocEntry
+
+    /** Spoofed name and/or content that does not match the extension. */
+    data class Warning(override val entry: DocEntry, val deceptive: Boolean, val detected: TypeSniffer.Kind?) : OpenPrompt
+
+    /** Installation package: show what it declares before handing it to the installer. */
+    data class Apk(
+        override val entry: DocEntry,
+        val report: ApkReport?,
+        val deceptive: Boolean,
+        val mismatch: Boolean,
+    ) : OpenPrompt
+
+    /** Zip archive: unpack here or open with another app. */
+    data class Zip(override val entry: DocEntry) : OpenPrompt
+
+    /** Image that carries removable metadata: share with or without it. */
+    data class ShareImage(override val entry: DocEntry, val kind: TypeSniffer.Kind) : OpenPrompt
+}
+
+/** A file ready to be handed to another app. */
+data class HandOver(val uri: Uri, val mimeType: String, val share: Boolean)
+
 class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings = SettingsStore(app)
@@ -58,6 +88,16 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True while the user has granted "all files access" in the system settings. */
     var allFilesAccess by mutableStateOf(repo.hasAllFilesAccess())
+        private set
+
+    var vaultInitialized by mutableStateOf(repo.isVaultInitialized)
+        private set
+    var vaultUnlocked by mutableStateOf(false)
+        private set
+    var vaultSetupPrompt by mutableStateOf(false)
+        private set
+
+    var trashItems by mutableStateOf<List<TrashItem>>(emptyList())
         private set
 
     var currentVolume by mutableStateOf<Volume?>(null)
@@ -99,15 +139,22 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var hashResult by mutableStateOf<HashResult?>(null)
         private set
+    var openPrompt by mutableStateOf<OpenPrompt?>(null)
+        private set
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages
 
+    private val _handOvers = MutableSharedFlow<HandOver>(extraBufferCapacity = 2)
+    val handOvers: SharedFlow<HandOver> = _handOvers
+
     private var loadJob: Job? = null
     private var operationJob: Job? = null
+    private var lockVaultWhenIdle = false
 
     init {
         refreshRoots()
+        viewModelScope.launch { repo.purgeExpiredTrash(TRASH_RETENTION_MILLIS) }
     }
 
     private fun text(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -115,26 +162,94 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         _messages.tryEmit(text(id, *args))
     }
 
+    val isBusy: Boolean get() = operationJob?.isActive == true
+
     // ------------------------------------------------------------------ lock
 
     fun unlock() {
         locked = false
     }
 
-    /** Called when the activity leaves the foreground. */
+    /** Locks the app UI if the app lock is enabled. */
     fun lockIfEnabled() {
         if (settings.state.appLock) {
             locked = true
-            // Do not keep an old digest or selection around behind the lock screen.
+            // Nothing sensitive stays on screen state behind the lock.
             hashResult = null
+            openPrompt = null
         }
+    }
+
+    // ----------------------------------------------------------------- vault
+
+    fun showVaultSetup() {
+        vaultSetupPrompt = true
+    }
+
+    fun dismissVaultSetup() {
+        vaultSetupPrompt = false
+    }
+
+    fun reportVaultNeedsScreenLock() = notify(R.string.vault_needs_lock)
+
+    /** Call right after a successful authentication; creates the vault on first use. */
+    fun unlockVault() {
+        vaultSetupPrompt = false
+        viewModelScope.launch {
+            try {
+                repo.unlockVault()
+                vaultInitialized = true
+                vaultUnlocked = true
+                openVault()
+            } catch (e: VaultKeystore.KeyLostException) {
+                notify(R.string.vault_key_lost)
+            } catch (e: IOException) {
+                notify(R.string.vault_unlock_failed)
+            }
+        }
+    }
+
+    fun openVault() {
+        if (!vaultUnlocked) return
+        currentVolume = Volume.Vault
+        crumbs = listOf(Crumb("", text(R.string.vault_title)))
+        closeSearch()
+        screen = Screen.BROWSER
+        reload()
+    }
+
+    /**
+     * Drops the vault key from memory. While a file operation is running the
+     * lock is deferred until it finished, so a copy into the vault is never
+     * cut off half way.
+     */
+    fun lockVault() {
+        if (!vaultUnlocked) return
+        if (isBusy) {
+            lockVaultWhenIdle = true
+            return
+        }
+        lockVaultNow()
+    }
+
+    private fun lockVaultNow() {
+        lockVaultWhenIdle = false
+        repo.lockVault()
+        vaultUnlocked = false
+        if (pendingPaste?.sourceVolume == Volume.Vault) pendingPaste = null
+        hashResult = null
+        openPrompt = null
+        if (currentVolume == Volume.Vault) goHome()
     }
 
     // ----------------------------------------------------------------- roots
 
     fun refreshRoots() {
         allFilesAccess = repo.hasAllFilesAccess()
-        viewModelScope.launch { roots = repo.roots() }
+        viewModelScope.launch {
+            roots = repo.roots()
+            trashItems = repo.trashItems()
+        }
     }
 
     fun onTreePicked(uri: Uri) {
@@ -156,6 +271,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openSettings() {
         screen = Screen.SETTINGS
+    }
+
+    fun openTrash() {
+        screen = Screen.TRASH
+        refreshRoots()
     }
 
     fun openRoot(root: RootEntry) {
@@ -180,28 +300,35 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         reload()
     }
 
+    private fun goHome() {
+        screen = Screen.HOME
+        currentVolume = null
+        crumbs = emptyList()
+        entries = emptyList()
+        selection = emptySet()
+        closeSearch()
+        refreshRoots()
+    }
+
     /** Back handling for every screen. */
     fun navigateUp() {
         when {
-            screen == Screen.SETTINGS -> screen = Screen.HOME
+            screen == Screen.SETTINGS || screen == Screen.TRASH -> {
+                screen = Screen.HOME
+                refreshRoots()
+            }
             selection.isNotEmpty() -> selection = emptySet()
             searching -> closeSearch()
             crumbs.size > 1 -> {
                 crumbs = crumbs.dropLast(1)
                 reload()
             }
-            else -> {
-                screen = Screen.HOME
-                currentVolume = null
-                crumbs = emptyList()
-                entries = emptyList()
-                refreshRoots()
-            }
+            else -> goHome()
         }
     }
 
     fun reload() {
-        val tree = currentVolume ?: return
+        val volume = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         selection = emptySet()
         loadJob?.cancel()
@@ -209,7 +336,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             loading = true
             loadFailed = false
             try {
-                entries = repo.list(tree, parent.documentId, settings.state.showHidden)
+                entries = repo.list(volume, parent.documentId, settings.state.showHidden)
             } catch (e: IOException) {
                 entries = emptyList()
                 loadFailed = true
@@ -233,6 +360,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         selection = visibleEntries.map { it.documentId }.toSet()
     }
 
+    fun selectedEntries(): List<DocEntry> = entries.filter { it.documentId in selection }
+
     // ---------------------------------------------------------- search, sort
 
     fun openSearch() {
@@ -253,15 +382,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         sortMode = mode
     }
 
-    fun selectedEntries(): List<DocEntry> = entries.filter { it.documentId in selection }
-
     // ------------------------------------------------------------ operations
 
     fun create(name: String, directory: Boolean) {
-        val tree = currentVolume ?: return
+        val volume = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         runOperation(text(R.string.busy_creating), failure = R.string.msg_create_failed) {
-            repo.create(tree, parent.documentId, name, directory)
+            repo.create(volume, parent.documentId, name, directory)
         }
     }
 
@@ -271,23 +398,24 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteSelected() {
+    /** Deletes the selection: into the trash where one exists and [permanently] is false. */
+    fun deleteSelected(permanently: Boolean) {
         val targets = selectedEntries()
         if (targets.isEmpty()) return
         runOperation(text(R.string.busy_deleting), failure = R.string.msg_delete_failed) { progress ->
             for (target in targets) {
                 progress(target.name)
-                repo.delete(target)
+                if (!permanently && target.volume is Volume.Local) repo.trash(target) else repo.delete(target)
             }
         }
     }
 
     fun stageSelection(move: Boolean) {
-        val tree = currentVolume ?: return
+        val volume = currentVolume ?: return
         val parent = crumbs.lastOrNull() ?: return
         val items = selectedEntries()
         if (items.isEmpty()) return
-        pendingPaste = PendingPaste(items, tree, parent.documentId, move)
+        pendingPaste = PendingPaste(items, volume, parent.documentId, move)
         selection = emptySet()
     }
 
@@ -297,14 +425,14 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun paste() {
         val paste = pendingPaste ?: return
-        val tree = currentVolume ?: return
+        val volume = currentVolume ?: return
         val dest = crumbs.lastOrNull() ?: return
-        val sameTree = paste.sourceVolume == tree
+        val sameVolume = paste.sourceVolume == volume
 
         // A directory must never be copied or moved into itself or one of its
-        // descendants. Document IDs are opaque, so this is decided from the
+        // descendants. IDs are opaque for SAF, so this is decided from the
         // breadcrumb trail instead of by comparing ID strings.
-        if (sameTree) {
+        if (sameVolume) {
             val trail = crumbs.map { it.documentId }.toSet()
             if (paste.items.any { it.isDirectory && it.documentId in trail }) {
                 notify(R.string.msg_paste_into_self)
@@ -322,9 +450,9 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         runOperation(title, failure) { progress ->
             for (item in paste.items) {
                 if (paste.move) {
-                    repo.move(item, paste.sourceParentId, tree, dest.documentId, progress)
+                    repo.move(item, paste.sourceParentId, volume, dest.documentId, progress)
                 } else {
-                    repo.copy(item, tree, dest.documentId, progress)
+                    repo.copy(item, volume, dest.documentId, progress)
                 }
             }
         }
@@ -347,25 +475,125 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reportOpenFailed() = notify(R.string.msg_no_app)
 
-    /** content:// URI for handing one file to another app, or null if it cannot be shared. */
-    fun shareUri(entry: DocEntry): Uri? = try {
-        repo.shareUri(entry)
-    } catch (e: IOException) {
-        null
+    // ------------------------------------------------------- opening, sharing
+
+    private fun isPackage(entry: DocEntry, kind: TypeSniffer.Kind?): Boolean =
+        entry.mimeType == APK_MIME ||
+            (TypeSniffer.extension(entry.name) in TypeSniffer.PACKAGE_EXTENSIONS && kind == TypeSniffer.Kind.ZIP)
+
+    /**
+     * Entry point for tapping a file. The content is looked at first; anything
+     * suspicious or consequential becomes an [OpenPrompt] instead of opening.
+     */
+    fun requestOpen(entry: DocEntry) {
+        runOperation(text(R.string.busy_checking), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
+            progress(entry.name)
+            val kind = TypeSniffer.detect(repo.head(entry))
+            val deceptive = NameValidator.isDeceptive(entry.name)
+            val mismatch = TypeSniffer.isMismatch(entry.name, kind)
+            when {
+                isPackage(entry, kind) -> openPrompt = OpenPrompt.Apk(entry, repo.inspectApk(entry), deceptive, mismatch)
+                deceptive || mismatch -> openPrompt = OpenPrompt.Warning(entry, deceptive, kind.takeIf { mismatch })
+                kind == TypeSniffer.Kind.ZIP && TypeSniffer.extension(entry.name) == "zip" ->
+                    openPrompt = OpenPrompt.Zip(entry)
+                else -> emitHandOver(entry, share = false, strip = null)
+            }
+        }
     }
+
+    /** Entry point for sharing. Images with removable metadata ask first; nothing is stripped unasked. */
+    fun requestShare(entry: DocEntry) {
+        runOperation(text(R.string.busy_checking), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
+            progress(entry.name)
+            val kind = TypeSniffer.detect(repo.head(entry))
+            if (kind != null && MetadataStripper.supports(kind)) {
+                openPrompt = OpenPrompt.ShareImage(entry, kind)
+            } else {
+                emitHandOver(entry, share = true, strip = null)
+            }
+        }
+    }
+
+    fun dismissPrompt() {
+        openPrompt = null
+    }
+
+    /** The user decided to open the file despite the prompt. */
+    fun confirmOpen() {
+        val entry = openPrompt?.entry ?: return
+        openPrompt = null
+        prepareHandOver(entry, share = false, strip = null)
+    }
+
+    fun confirmShare(removeMetadata: Boolean) {
+        val prompt = openPrompt as? OpenPrompt.ShareImage ?: return
+        openPrompt = null
+        prepareHandOver(prompt.entry, share = true, strip = prompt.kind.takeIf { removeMetadata })
+    }
+
+    fun extractHere() {
+        val prompt = openPrompt as? OpenPrompt.Zip ?: return
+        val volume = currentVolume ?: return
+        val dest = crumbs.lastOrNull() ?: return
+        openPrompt = null
+        runOperation(text(R.string.busy_extracting), failure = R.string.msg_extract_failed) { progress ->
+            repo.extractZip(prompt.entry, volume, dest.documentId, progress)
+        }
+    }
+
+    private fun prepareHandOver(entry: DocEntry, share: Boolean, strip: TypeSniffer.Kind?) {
+        runOperation(text(R.string.busy_preparing), failure = R.string.msg_open_failed, reloadAfter = false) { progress ->
+            progress(entry.name)
+            emitHandOver(entry, share, strip)
+        }
+    }
+
+    private suspend fun emitHandOver(entry: DocEntry, share: Boolean, strip: TypeSniffer.Kind?) {
+        _handOvers.tryEmit(HandOver(repo.shareUri(entry, strip), entry.mimeType, share))
+    }
+
+    /** Deletes decrypted or stripped copies left over from earlier hand-overs. */
+    fun clearTemporaryFiles() {
+        if (!isBusy) repo.clearTemporaryFiles()
+    }
+
+    // ----------------------------------------------------------------- trash
+
+    fun restore(item: TrashItem) = trashOperation(R.string.busy_restoring, R.string.msg_restore_failed) {
+        repo.restore(item)
+    }
+
+    fun purge(item: TrashItem) = trashOperation(R.string.busy_deleting, R.string.msg_delete_failed) {
+        repo.purge(item)
+    }
+
+    fun emptyTrash() {
+        val items = trashItems
+        trashOperation(R.string.busy_deleting, R.string.msg_delete_failed) {
+            for (item in items) repo.purge(item)
+        }
+    }
+
+    private fun trashOperation(title: Int, failure: Int, block: suspend () -> Unit) {
+        runOperation(text(title), failure, reloadAfter = false) {
+            try {
+                block()
+            } finally {
+                trashItems = repo.trashItems()
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- plumbing
 
     /** Runs one long operation at a time, with progress, cancellation and uniform error reporting. */
-    private companion object {
-        const val MAX_QUERY_LENGTH = 128
-    }
-
     private fun runOperation(
         title: String,
         failure: Int,
         reloadAfter: Boolean = true,
         block: suspend (progress: (String) -> Unit) -> Unit,
     ) {
-        if (operationJob?.isActive == true) return
+        if (isBusy) return
         selection = emptySet()
         operationJob = viewModelScope.launch {
             busy = Busy(title, "")
@@ -378,8 +606,18 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 notify(failure)
             } finally {
                 busy = null
-                if (reloadAfter) reload()
+                if (lockVaultWhenIdle) {
+                    lockVaultNow()
+                } else if (reloadAfter) {
+                    reload()
+                }
             }
         }
+    }
+
+    private companion object {
+        const val MAX_QUERY_LENGTH = 128
+        const val APK_MIME = "application/vnd.android.package-archive"
+        const val TRASH_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
     }
 }

@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import java.io.IOException
@@ -122,8 +121,8 @@ internal class SafBackend(context: Context) : Backend {
     override fun openInput(entry: DocEntry): InputStream =
         resolver.openInputStream(uri(entry.volume, entry.documentId)) ?: throw IOException("open failed")
 
-    override fun openOutput(volume: Volume, id: String): ParcelFileDescriptor =
-        resolver.openFileDescriptor(uri(volume, id), "w") ?: throw IOException("open failed")
+    override fun openOutput(volume: Volume, id: String): Sink =
+        FdSink(resolver.openFileDescriptor(uri(volume, id), "w") ?: throw IOException("open failed"))
 
     override fun shareUri(entry: DocEntry): Uri = uri(entry.volume, entry.documentId)
 

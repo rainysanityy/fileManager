@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,22 +24,28 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
-import app.securefiles.data.DocEntry
 import app.securefiles.security.AppLock
 import app.securefiles.security.SafeIntents
 import app.securefiles.security.WindowHardening
 import app.securefiles.ui.BrowserScreen
 import app.securefiles.ui.FilesViewModel
+import app.securefiles.ui.HandOver
 import app.securefiles.ui.HomeScreen
+import app.securefiles.ui.IncognitoKeyboard
 import app.securefiles.ui.LockScreen
 import app.securefiles.ui.Screen
 import app.securefiles.ui.SettingsScreen
+import app.securefiles.ui.TrashScreen
 import app.securefiles.ui.theme.SecureFilesTheme
+import kotlinx.coroutines.delay
 import java.security.MessageDigest
 
 class MainActivity : ComponentActivity() {
 
     private val vm: FilesViewModel by viewModels()
+
+    /** Time of the last touch or key event, for the inactivity lock. */
+    private var lastInteraction = SystemClock.elapsedRealtime()
 
     // The system picker is the only way a directory ever becomes accessible.
     private val pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -56,58 +63,102 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings.blockScreenshots, settings.appLock) {
                 WindowHardening.setScreenshotBlocking(this@MainActivity, mustBlockScreenshots())
             }
-
             LaunchedEffect(settings.hideFromRecents) {
                 WindowHardening.setHiddenFromRecents(this@MainActivity, settings.hideFromRecents)
             }
+            // Inactivity lock: locks the vault always and the app if its lock is on.
+            // A running file operation counts as activity.
+            LaunchedEffect(settings.autoLockMinutes) {
+                val limit = settings.autoLockMinutes * 60_000L
+                while (limit > 0) {
+                    delay(5_000)
+                    if (vm.isBusy) lastInteraction = SystemClock.elapsedRealtime()
+                    if (SystemClock.elapsedRealtime() - lastInteraction >= limit) {
+                        vm.lockVault()
+                        vm.lockIfEnabled()
+                    }
+                }
+            }
+            LaunchedEffect(Unit) {
+                vm.handOvers.collect(::handOver)
+            }
 
             SecureFilesTheme(dynamicColor = settings.dynamicColor) {
-                if (vm.locked) {
-                    // Nothing below the lock screen is composed, so no file name
-                    // is ever laid out while the app is locked.
-                    LockScreen(onUnlock = ::unlock)
-                } else {
-                    val snackbar = remember { SnackbarHostState() }
-                    LaunchedEffect(Unit) {
-                        vm.messages.collect { snackbar.showSnackbar(it) }
-                    }
-                    // Screen changes slide with the expressive (springy) spatial spec.
-                    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-                    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                    AnimatedContent(
-                        targetState = vm.screen,
-                        transitionSpec = {
-                            val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                            (slideInHorizontally(spatial) { direction * it / 4 } + fadeIn(effects)) togetherWith
-                                (slideOutHorizontally(spatial) { -direction * it / 4 } + fadeOut(effects))
-                        },
-                        label = "screen",
-                    ) { screen ->
-                        when (screen) {
-                            Screen.HOME -> HomeScreen(
-                                vm = vm,
-                                snackbar = snackbar,
-                                onPickFolder = { pickTree.launch(null) },
-                                onManageAllFiles = ::openAllFilesSettings,
-                            )
-                            Screen.BROWSER -> BrowserScreen(
-                                vm = vm,
-                                snackbar = snackbar,
-                                onOpen = { handOver(it, share = false) },
-                                onShare = { handOver(it, share = true) },
-                            )
-                            Screen.SETTINGS -> SettingsScreen(
-                                vm = vm,
-                                lockAvailable = AppLock.isAvailable(this@MainActivity),
-                                onToggleLock = ::toggleLock,
-                                onManageAllFiles = ::openAllFilesSettings,
-                                versionName = versionName,
-                                signingFingerprint = signingFingerprint,
-                            )
+                IncognitoKeyboard(enabled = settings.incognitoKeyboard) {
+                    if (vm.locked) {
+                        // Nothing below the lock screen is composed, so no file name
+                        // is ever laid out while the app is locked.
+                        LockScreen(onUnlock = ::unlock)
+                    } else {
+                        val snackbar = remember { SnackbarHostState() }
+                        LaunchedEffect(Unit) {
+                            vm.messages.collect { snackbar.showSnackbar(it) }
+                        }
+                        // Screen changes slide with the expressive (springy) spatial spec.
+                        val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                        val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                        AnimatedContent(
+                            targetState = vm.screen,
+                            transitionSpec = {
+                                val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                (slideInHorizontally(spatial) { direction * it / 4 } + fadeIn(effects)) togetherWith
+                                    (slideOutHorizontally(spatial) { -direction * it / 4 } + fadeOut(effects))
+                            },
+                            label = "screen",
+                        ) { screen ->
+                            when (screen) {
+                                Screen.HOME -> HomeScreen(
+                                    vm = vm,
+                                    snackbar = snackbar,
+                                    onPickFolder = { pickTree.launch(null) },
+                                    onManageAllFiles = ::openAllFilesSettings,
+                                    onOpenVault = ::openVault,
+                                    onSetUpVault = ::authenticateForVault,
+                                )
+                                Screen.BROWSER -> BrowserScreen(vm = vm, snackbar = snackbar)
+                                Screen.TRASH -> TrashScreen(vm = vm, snackbar = snackbar)
+                                Screen.SETTINGS -> SettingsScreen(
+                                    vm = vm,
+                                    lockAvailable = AppLock.isAvailable(this@MainActivity),
+                                    onToggleLock = ::toggleLock,
+                                    onManageAllFiles = ::openAllFilesSettings,
+                                    versionName = versionName,
+                                    signingFingerprint = signingFingerprint,
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInteraction = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lastInteraction = SystemClock.elapsedRealtime()
+        // Decrypted or metadata-free copies made for another app are removed as
+        // soon as the user is back.
+        vm.clearTemporaryFiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // "All files access" is granted and revoked in the system settings.
+        vm.refreshRoots()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // As soon as the app is no longer visible: drop the vault key and
+        // re-lock. Rotation is not leaving.
+        if (!isChangingConfigurations) {
+            vm.lockVault()
+            vm.lockIfEnabled()
         }
     }
 
@@ -137,24 +188,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        // "All files access" is granted and revoked in the system settings.
-        vm.refreshRoots()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        // Re-lock as soon as the app is no longer visible. Rotation is not leaving.
-        if (!isChangingConfigurations) vm.lockIfEnabled()
-    }
-
-    private fun handOver(entry: DocEntry, share: Boolean) {
-        val uri = vm.shareUri(entry)
-        val started = uri != null && if (share) {
-            SafeIntents.share(this, uri, entry.mimeType)
+    private fun handOver(request: HandOver) {
+        val started = if (request.share) {
+            SafeIntents.share(this, request.uri, request.mimeType)
         } else {
-            SafeIntents.view(this, uri, entry.mimeType)
+            SafeIntents.view(this, request.uri, request.mimeType)
         }
         if (!started) vm.reportOpenFailed()
     }
@@ -173,6 +211,26 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // ----------------------------------------------------------------- vault
+
+    private fun openVault() {
+        when {
+            vm.vaultUnlocked -> vm.openVault()
+            // The vault key is bound to the device credential; without one there is no vault.
+            !AppLock.isAvailable(this) -> vm.reportVaultNeedsScreenLock()
+            !vm.vaultInitialized -> vm.showVaultSetup()
+            else -> authenticateForVault()
+        }
+    }
+
+    /** The keystore releases the vault key only for a short time after this prompt succeeded. */
+    private fun authenticateForVault() {
+        vm.dismissVaultSetup()
+        AppLock.authenticate(this, getString(R.string.vault_prompt_title), onSuccess = vm::unlockVault)
+    }
+
+    // -------------------------------------------------------------- app lock
 
     /**
      * With the app lock on, capture is always blocked: otherwise the recents

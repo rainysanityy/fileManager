@@ -9,7 +9,9 @@ import android.os.storage.StorageManager
 import android.provider.DocumentsContract.Document
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import app.securefiles.security.NameValidator
 import app.securefiles.security.PathGuard
+import app.securefiles.security.VaultCrypto
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -85,6 +87,8 @@ internal class LocalBackend(context: Context) : Backend {
         val result = ArrayList<DocEntry>()
         for (child in children) {
             if (result.size >= MAX_ENTRIES) break
+            // The trash is managed through its own screen, never browsed directly.
+            if (child.name == TRASH_DIR) continue
             if (!showHidden && child.name.startsWith(".")) continue
             if (isLink(child)) continue
             val directory = child.isDirectory
@@ -148,11 +152,107 @@ internal class LocalBackend(context: Context) : Backend {
         return source.renameTo(target)
     }
 
+    // ------------------------------------------------------------------ trash
+    //
+    // Layout: <volume>/.SecureFilesTrash/<millis>_<random>/origin   (text: original parent path)
+    //                                                     /item/<the deleted entry>
+    // Moving into the trash is a rename on the same volume: instant and atomic.
+
+    private fun trashDir(volumeRoot: File) = File(volumeRoot, TRASH_DIR)
+
+    private fun bucketOf(item: TrashItem): File {
+        val volumeRoot = root(item.volume)
+        val bucket = PathGuard.confine(volumeRoot, item.bucket)
+        if (bucket.parentFile != trashDir(volumeRoot).canonicalFile) throw IOException("not a trash bucket")
+        return bucket
+    }
+
+    fun trash(volume: Volume, id: String) {
+        val volumeRoot = root(volume)
+        val source = file(volume, id)
+        val bin = trashDir(volumeRoot)
+        if (source == volumeRoot || source == bin.canonicalFile) throw IOException("cannot trash this entry")
+        val parent = source.parentFile ?: throw IOException("no parent")
+        if (!bin.isDirectory && !bin.mkdir()) throw IOException("cannot create trash")
+        File(bin, ".nomedia").createNewFile() // keep the trash out of galleries
+        val bucket = File(bin, System.currentTimeMillis().toString() + "_" + VaultCrypto.randomId().take(12))
+        val holder = File(bucket, ITEM_DIR)
+        if (!holder.mkdirs()) throw IOException("cannot create trash bucket")
+        File(bucket, ORIGIN_FILE).writeText(parent.path)
+        if (!source.renameTo(File(holder, source.name))) {
+            bucket.deleteRecursively()
+            throw IOException("move to trash failed")
+        }
+    }
+
+    fun trashItems(): List<TrashItem> {
+        val result = ArrayList<TrashItem>()
+        for (rootEntry in roots()) {
+            val volume = rootEntry.volume as Volume.Local
+            val buckets = trashDir(File(volume.rootPath)).listFiles() ?: continue
+            for (bucket in buckets) {
+                if (!bucket.isDirectory || isLink(bucket)) continue
+                val payload = File(bucket, ITEM_DIR).listFiles()?.firstOrNull() ?: continue
+                result += TrashItem(
+                    volume = volume,
+                    bucket = bucket.path,
+                    name = payload.name,
+                    isDirectory = payload.isDirectory,
+                    deletedAt = bucket.name.substringBefore('_').toLongOrNull() ?: bucket.lastModified(),
+                )
+            }
+        }
+        return result.sortedByDescending { it.deletedAt }
+    }
+
+    /** Moves the item back to where it was deleted from, or to the volume root if that is gone. */
+    fun restore(item: TrashItem) {
+        val volumeRoot = root(item.volume)
+        val bucket = bucketOf(item)
+        val payload = File(bucket, ITEM_DIR).listFiles()?.firstOrNull() ?: throw IOException("trash item is empty")
+        // The recorded origin is just text on shared storage: treat it as untrusted.
+        val origin = try {
+            PathGuard.confine(volumeRoot, File(bucket, ORIGIN_FILE).readText().trim()).takeIf { it.isDirectory }
+        } catch (e: IOException) {
+            null
+        } ?: volumeRoot.canonicalFile
+        val safeName = NameValidator.sanitize(payload.name)
+        for (attempt in 0..MAX_NAME_ATTEMPTS) {
+            val target = File(origin, if (attempt == 0) safeName else PathGuard.numbered(safeName, attempt))
+            if (target.exists()) continue
+            if (!payload.renameTo(target)) throw IOException("restore failed")
+            bucket.deleteRecursively()
+            return
+        }
+        throw IOException("no free name")
+    }
+
+    fun purge(item: TrashItem) = deleteRecursive(bucketOf(item), 0)
+
+    /** Permanently removes trash items older than [maxAgeMillis]. Returns how many were removed. */
+    fun purgeExpired(maxAgeMillis: Long): Int {
+        val cutoff = System.currentTimeMillis() - maxAgeMillis
+        var removed = 0
+        for (item in trashItems()) {
+            if (item.deletedAt < cutoff) {
+                try {
+                    purge(item)
+                    removed++
+                } catch (e: IOException) {
+                    // Try again next time.
+                }
+            }
+        }
+        return removed
+    }
+
     override fun openInput(entry: DocEntry): InputStream = FileInputStream(file(entry.volume, entry.documentId))
 
-    override fun openOutput(volume: Volume, id: String): ParcelFileDescriptor = ParcelFileDescriptor.open(
-        file(volume, id),
-        ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_TRUNCATE,
+    override fun openOutput(volume: Volume, id: String): Sink = FdSink(
+        ParcelFileDescriptor.open(
+            file(volume, id),
+            ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_TRUNCATE,
+        ),
     )
 
     /** file:// URIs are never exposed; the non-exported FileProvider issues a per-file content:// URI. */
@@ -161,5 +261,8 @@ internal class LocalBackend(context: Context) : Backend {
 
     private companion object {
         const val MAX_NAME_ATTEMPTS = 999
+        const val TRASH_DIR = ".SecureFilesTrash"
+        const val ITEM_DIR = "item"
+        const val ORIGIN_FILE = "origin"
     }
 }

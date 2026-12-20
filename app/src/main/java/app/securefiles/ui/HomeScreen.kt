@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,9 +52,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +76,8 @@ fun HomeScreen(
     snackbar: SnackbarHostState,
     onPickFolder: () -> Unit,
     onManageAllFiles: () -> Unit,
+    onOpenVault: () -> Unit,
+    onSetUpVault: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var revokeTarget by remember { mutableStateOf<RootEntry?>(null) }
@@ -125,6 +131,35 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "tools") {
+                Spacer(Modifier.height(12.dp))
+                val showTrash = vm.allFilesAccess
+                ToolRow(
+                    index = 0,
+                    count = if (showTrash) 2 else 1,
+                    icon = Icons.Filled.Lock,
+                    title = stringResource(R.string.vault_title),
+                    summary = stringResource(
+                        when {
+                            vm.vaultUnlocked -> R.string.vault_state_open
+                            vm.vaultInitialized -> R.string.vault_state_locked
+                            else -> R.string.vault_state_new
+                        },
+                    ),
+                    onClick = onOpenVault,
+                )
+                if (showTrash) {
+                    ToolRow(
+                        index = 1,
+                        count = 2,
+                        icon = Icons.Filled.Delete,
+                        title = stringResource(R.string.trash_title),
+                        summary = pluralStringResource(R.plurals.trash_count, vm.trashItems.size, vm.trashItems.size),
+                        onClick = vm::openTrash,
+                    )
+                }
+            }
+
             item(key = "header") { SectionTitle(stringResource(R.string.home_folders_header)) }
             if (folders.isEmpty()) {
                 item(key = "empty") { EmptyFolders() }
@@ -142,6 +177,10 @@ fun HomeScreen(
         }
     }
 
+    if (vm.vaultSetupPrompt) {
+        VaultSetupDialog(onDismiss = vm::dismissVaultSetup, onConfirm = onSetUpVault)
+    }
+
     revokeTarget?.let { root ->
         AlertDialog(
             onDismissRequest = { revokeTarget = null },
@@ -157,6 +196,40 @@ fun HomeScreen(
                 TextButton(onClick = { revokeTarget = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+/** Vault and trash: one segmented group of entry points. */
+@Composable
+private fun ToolRow(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = segmentShape(index, count)
+    Surface(
+        shape = shape,
+        color = colors.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp).clip(shape).clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShapeBadge(shape = MaterialShapes.Sunny.toShape(), container = colors.secondaryContainer, size = 52.dp) {
+                Icon(icon, contentDescription = null, tint = colors.onSecondaryContainer)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 

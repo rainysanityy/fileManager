@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shared storage volumes only (/storage/...). App-private directories are not shareable. -->
+<!--
+    Shared storage volumes (/storage/...) and the private "shared" cache folder
+    that holds decrypted vault files or metadata-free image copies while they
+    are being handed to another app. Nothing else is shareable.
+-->
 <paths>
     <root-path name="storage" path="storage/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

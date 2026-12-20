@@ -10,7 +10,20 @@ sealed interface Volume {
 
     /** A whole storage volume, reachable only with the opt-in "all files access". */
     data class Local(val rootPath: String) : Volume
+
+    /** The encrypted vault in app-private storage. IDs are random on-disk names, never real names. */
+    data object Vault : Volume
 }
+
+/** One deleted entry waiting in the trash of a local volume. */
+data class TrashItem(
+    val volume: Volume.Local,
+    /** Absolute path of the trash bucket directory holding this item. */
+    val bucket: String,
+    val name: String,
+    val isDirectory: Boolean,
+    val deletedAt: Long,
+)
 
 /** A browsable starting point shown on the home screen. */
 data class RootEntry(

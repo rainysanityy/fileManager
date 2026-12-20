@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -82,24 +81,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.securefiles.R
 import app.securefiles.data.DocEntry
+import app.securefiles.data.Volume
 import app.securefiles.security.NameValidator
 
 private enum class NameDialogMode { NEW_FOLDER, NEW_FILE, RENAME }
 
 @Composable
-fun BrowserScreen(
-    vm: FilesViewModel,
-    snackbar: SnackbarHostState,
-    onOpen: (DocEntry) -> Unit,
-    onShare: (DocEntry) -> Unit,
-) {
+fun BrowserScreen(vm: FilesViewModel, snackbar: SnackbarHostState) {
     BackHandler(onBack = vm::navigateUp)
 
     var fabExpanded by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf<NameDialogMode?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    var riskyOpen by remember { mutableStateOf<DocEntry?>(null) }
     val visible = vm.visibleEntries
 
     val selecting = vm.selection.isNotEmpty()
@@ -268,8 +262,7 @@ fun BrowserScreen(
                             }
                             if (!single.isDirectory && !single.isVirtual) {
                                 IconButton(onClick = {
-                                    vm.clearSelection()
-                                    onShare(single)
+                                    vm.requestShare(single)
                                 }) {
                                     Icon(Icons.Filled.Share, stringResource(R.string.action_share))
                                 }
@@ -310,9 +303,8 @@ fun BrowserScreen(
                                 when {
                                     selecting -> vm.toggleSelection(entry)
                                     entry.isDirectory -> vm.openDirectory(entry)
-                                    // Spoofed names and installable packages need a deliberate second tap.
-                                    isRisky(entry) -> riskyOpen = entry
-                                    else -> onOpen(entry)
+                                    // The content is checked first; anything suspicious asks before opening.
+                                    else -> vm.requestOpen(entry)
                                 }
                             },
                             onLongClick = { vm.toggleSelection(entry) },
@@ -355,50 +347,24 @@ fun BrowserScreen(
     if (confirmDelete) {
         DeleteDialog(
             entries = selected,
+            trashAvailable = vm.currentVolume is Volume.Local,
             onDismiss = { confirmDelete = false },
-            onConfirm = {
+            onTrash = {
                 confirmDelete = false
-                vm.deleteSelected()
+                vm.deleteSelected(permanently = false)
+            },
+            onDeleteForever = {
+                confirmDelete = false
+                vm.deleteSelected(permanently = true)
             },
         )
     }
 
-    riskyOpen?.let { entry ->
-        val deceptive = NameValidator.isDeceptive(entry.name)
-        AlertDialog(
-            onDismissRequest = { riskyOpen = null },
-            icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(stringResource(R.string.risky_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(NameValidator.displaySafe(entry.name), style = MaterialTheme.typography.labelLarge)
-                    Text(stringResource(if (deceptive) R.string.risky_deceptive_body else R.string.risky_apk_body))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    riskyOpen = null
-                    onOpen(entry)
-                }) { Text(stringResource(R.string.action_open_anyway), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { riskyOpen = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
+    vm.openPrompt?.let { OpenPromptDialog(it, vm) }
 
     vm.busy?.let { BusyDialog(it, onCancel = vm::cancelOperation) }
     vm.hashResult?.let { HashDialog(it, onDismiss = vm::dismissHash) }
 }
-
-private const val APK_MIME = "application/vnd.android.package-archive"
-private val PACKAGE_EXTENSIONS = setOf("apk", "apks", "apkm", "xapk")
-
-/** Files whose opening can mislead the user or start an installation. */
-private fun isRisky(entry: DocEntry): Boolean =
-    NameValidator.isDeceptive(entry.name) ||
-        entry.mimeType == APK_MIME ||
-        entry.name.substringAfterLast('.', "").lowercase() in PACKAGE_EXTENSIONS
 
 @Composable
 private fun SortItem(label: Int, mode: SortMode, current: SortMode, onPick: (SortMode) -> Unit) {

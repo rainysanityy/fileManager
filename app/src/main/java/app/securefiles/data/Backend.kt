@@ -2,7 +2,11 @@ package app.securefiles.data
 
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import java.io.Closeable
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Blocking storage primitives. Implementations may throw IOException or any
@@ -24,10 +28,43 @@ internal interface Backend {
 
     fun openInput(entry: DocEntry): InputStream
 
-    fun openOutput(volume: Volume, id: String): ParcelFileDescriptor
+    fun openOutput(volume: Volume, id: String): Sink
 
     /** A content:// URI for handing this one entry to another app. */
     fun shareUri(entry: DocEntry): Uri
+}
+
+/**
+ * Destination of a write. [finish] must be called after the last byte: it
+ * completes the file and forces it to stable storage. Closing without finish
+ * means the write was aborted.
+ */
+internal interface Sink : Closeable {
+    val stream: OutputStream
+    fun finish()
+}
+
+/** Sink over a plain file descriptor (SAF documents and local files). */
+internal class FdSink(private val pfd: ParcelFileDescriptor) : Sink {
+    private val out = FileOutputStream(pfd.fileDescriptor)
+    override val stream: OutputStream get() = out
+
+    override fun finish() {
+        out.flush()
+        try {
+            pfd.fileDescriptor.sync()
+        } catch (e: IOException) {
+            // Pipe-backed providers cannot sync; best effort.
+        }
+    }
+
+    override fun close() {
+        try {
+            out.close()
+        } finally {
+            pfd.close()
+        }
+    }
 }
 
 internal const val OCTET_STREAM = "application/octet-stream"

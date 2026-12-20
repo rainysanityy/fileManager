@@ -117,7 +117,6 @@
     <string name="sort_size">Largest first</string>
     <string name="risky_title">Open this file?</string>
     <string name="risky_deceptive_body">The name contains hidden control characters. The file may be something other than its name suggests.</string>
-    <string name="risky_apk_body">This is an installation package. Opening it starts the installation of an app. Only continue if you trust the source.</string>
     <string name="hash_expected_label">Expected checksum</string>
     <string name="hash_match">Matches.</string>
     <string name="hash_mismatch">Does not match.</string>
@@ -155,4 +154,80 @@
     <string name="about_version">Version</string>
     <string name="about_fingerprint">Signing certificate (SHA-256)</string>
     <string name="about_fingerprint_hint">Compare with the fingerprint published for the build to confirm this installation is genuine.</string>
+
+    <string name="action_move_to_trash">Move to trash</string>
+    <string name="action_delete_forever">Delete permanently</string>
+    <string name="action_restore">Restore</string>
+    <string name="delete_trash_body">Moved to the trash, the items can be restored for 30 days.</string>
+    <string name="delete_forever_title">Delete permanently?</string>
+
+    <string name="trash_title">Trash</string>
+    <string name="trash_subtitle">Emptied automatically after 30 days</string>
+    <string name="trash_is_empty">The trash is empty.</string>
+    <string name="trash_empty_action">Empty</string>
+    <string name="trash_empty_title">Empty the trash?</string>
+    <string name="trash_deleted_on">Deleted %1$s</string>
+    <plurals name="trash_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="busy_restoring">Restoring…</string>
+    <string name="msg_restore_failed">Could not restore.</string>
+
+    <string name="vault_title">Vault</string>
+    <string name="vault_state_new">Set up an encrypted folder</string>
+    <string name="vault_state_locked">Locked · encrypted</string>
+    <string name="vault_state_open">Unlocked</string>
+    <string name="vault_prompt_title">Unlock vault</string>
+    <string name="vault_needs_lock">The vault needs a screen lock on this device.</string>
+    <string name="vault_unlock_failed">The vault could not be unlocked.</string>
+    <string name="vault_key_lost">The vault key no longer exists on this device. Its contents cannot be decrypted.</string>
+    <string name="vault_setup_title">Set up the vault</string>
+    <string name="vault_setup_body">Files you move into the vault are encrypted with AES-256 and stored in this app\'s private storage, including their names. The key is held by the device\'s secure hardware and is released only after you authenticate.</string>
+    <string name="vault_setup_loss">The contents are lost for good if you uninstall the app, clear its data or remove the screen lock from the device. The vault is not part of any backup. Keep a copy of anything you cannot afford to lose.</string>
+    <string name="vault_setup_confirm">Set up</string>
+
+    <string name="busy_checking">Checking…</string>
+    <string name="busy_preparing">Preparing…</string>
+    <string name="busy_extracting">Unpacking…</string>
+    <string name="msg_open_failed">The file could not be read.</string>
+    <string name="msg_extract_failed">Unpacking failed or was stopped for safety. Nothing was left behind.</string>
+    <string name="risky_mismatch_body">The content does not match the file extension. It looks like: %1$s.</string>
+
+    <string name="zip_title">Zip archive</string>
+    <string name="zip_body">Unpack into a new folder here? Paths that try to leave the folder and archives that blow up on unpacking are rejected.</string>
+    <string name="zip_extract_here">Unpack here</string>
+    <string name="zip_open_with">Open with another app</string>
+
+    <string name="share_meta_title">Share image</string>
+    <string name="share_meta_body">Photos can carry the location, time and device they were taken with. You can share a copy without this information; the picture itself stays unchanged.</string>
+    <string name="share_meta_remove">Share without metadata</string>
+    <string name="share_meta_keep">Share as is</string>
+
+    <string name="apk_title">Installation package</string>
+    <string name="apk_unreadable">The package could not be read. It may be damaged or not a real app package.</string>
+    <string name="apk_package">Package</string>
+    <string name="apk_version">Version</string>
+    <string name="apk_sdk">Android versions</string>
+    <string name="apk_sdk_value">Minimum API %1$d · target API %2$d</string>
+    <string name="apk_signer">Signing certificate (SHA-256)</string>
+    <string name="apk_no_signature">The signature could not be read.</string>
+    <plurals name="apk_permissions">
+        <item quantity="one">%1$d requested permission</item>
+        <item quantity="other">%1$d requested permissions</item>
+    </plurals>
+    <string name="apk_hint">Compare the certificate with the one the developer publishes. Continuing hands the package to the system installer.</string>
+    <string name="apk_install">Continue to installer</string>
+
+    <string name="settings_incognito">Incognito keyboard</string>
+    <string name="settings_incognito_summary">Asks the keyboard not to learn or store file names and search terms typed in this app.</string>
+    <string name="settings_autolock">Lock after inactivity</string>
+    <string name="settings_autolock_summary">Locks the vault, and the app if its lock is on. Both always lock as soon as you leave the app.</string>
+    <string name="autolock_off">Off</string>
+    <plurals name="autolock_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="info_vault_t">Encrypted vault</string>
+    <string name="info_vault_b">Vault files and their names are encrypted with AES-256-GCM. The key is protected by the device\'s secure hardware and needs your authentication. Opening a vault file makes a decrypted copy in the app\'s private cache, which is removed when you return.</string>
 </resources>

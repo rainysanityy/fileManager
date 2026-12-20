@@ -11,6 +11,11 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 
 - Ordner über die Systemauswahl freigeben, Zugriff je Ordner wieder entziehen
 - Optional: Zugriff auf alle Dateien, um den System-Dateimanager zu ersetzen
+- Verschlüsselter Tresor (AES-256-GCM, Schlüssel im Android Keystore)
+- Papierkorb für lokale Speicher (30 Tage), ZIP entpacken
+- Prüfung vor dem Öffnen: Dateityp gegen Endung, Installationspakete mit Signatur und Berechtigungen
+- Teilen von Fotos wahlweise ohne Metadaten (JPEG, PNG; verlustfrei)
+- Sperre bei Inaktivität (einstellbar), Inkognito-Tastatur
 - Durchsuchen mit Breadcrumbs, Mehrfachauswahl
 - Ordner/Datei anlegen, umbenennen, kopieren, verschieben, löschen (mit Abbruch)
 - Suche im Ordner, Sortierung nach Name, Datum oder Größe, „Alle auswählen“
@@ -32,7 +37,11 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Namensprüfung | Traversal, Trennzeichen, NUL, Steuerzeichen, Bidi-/Zero-Width-Zeichen (Endungs-Spoofing) werden abgelehnt bzw. sichtbar gemacht |
 | Sichere Weitergabe | Nur `content://` (nie `file://`), einmaliges Leserecht für genau eine Datei, immer Systemauswahl |
 | Datenverlust vermeiden | Verschieben löscht die Quelle erst nach geschriebener und synchronisierter Kopie; abgebrochene Kopien werden entfernt |
-| Riskantes Öffnen | Dateien mit gefälschtem Namen und Installationspakete (APK) brauchen eine ausdrückliche Bestätigung |
+| Tresor | Inhalt und Namen verschlüsselt (AES-256-GCM in 64-KiB-Blöcken, eigener Schlüssel je Datei per HKDF); Hauptschlüssel vom Android Keystore umschlossen (StrongBox, sonst TEE), nur nach Authentifizierung nutzbar; liegt im Speicher nur, solange der Tresor offen ist |
+| Riskantes Öffnen | Inhalt wird vor dem Öffnen gegen die Endung geprüft; gefälschte Namen, getarnte Programme und Installationspakete brauchen eine ausdrückliche Bestätigung |
+| Archive | ZIP-Entpacken mit Schutz gegen Pfad-Ausbruch (Zip Slip) und Archiv-Bomben (Anzahl, Größe, Kompressionsrate) |
+| Metadaten | EXIF, XMP, IPTC, Kommentare und angehängte Daten lassen sich vor dem Teilen entfernen; nie automatisch |
+| Tastatur | Eingabefelder fordern von der Tastatur, nichts zu lernen (abschaltbar) |
 | Task-Hijacking | Leere Task-Affinität, `allowCrossUidActivitySwitchFromBelow="false"` |
 | Tapjacking | `setHideOverlayWindows(true)` und `filterTouchesWhenObscured` |
 | Bildschirminhalt | `FLAG_SECURE` und leere Vorschau in „Letzte Apps“ (Standard: an) |
@@ -44,6 +53,15 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 
 ### Grenzen
 
+- Tresorinhalt ist endgültig verloren bei Deinstallation, Löschen der App-Daten oder Entfernen
+  der Displaysperre; er ist in keinem Backup. Beim Öffnen einer Tresordatei entsteht eine
+  entschlüsselte Kopie im privaten Cache, die bei der Rückkehr in die App gelöscht wird.
+- Nach dem Verschieben in den Tresor kann das Original auf Flash-Speicher forensisch noch
+  auffindbar sein.
+- Metadaten-Entfernung gibt es nur für JPEG und PNG; die APK-Prüfung vergleicht nicht mit
+  installierten Apps (das bräuchte die breite Berechtigung `QUERY_ALL_PACKAGES`).
+- Der Papierkorb existiert nur mit Zugriff auf alle Dateien; in freigegebenen Ordnern und im
+  Tresor wird endgültig gelöscht. ZIP: nur Entpacken, keine verschlüsselten Archive.
 - Die App-Sperre ist eine Zugangshürde für diese App, keine Verschlüsselung. Die Dateien
   liegen weiter im gemeinsamen Speicher und sind für andere berechtigte Apps lesbar.
 - Mit Vollzugriff kann die App den gesamten gemeinsamen Speicher lesen und ändern; das ist
@@ -63,7 +81,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 Voraussetzungen: JDK 17 oder neuer, Android SDK Platform 37.
 
 ```sh
-./gradlew testDebugUnitTest   # Tests der Namens- und Pfadprüfung
+./gradlew testDebugUnitTest   # Tests: Namen, Pfade, Tresor-Krypto, Metadaten, ZIP-Schutz, Typ-Erkennung
 ./gradlew assembleDebug       # app/build/outputs/apk/debug/
 ./gradlew assembleRelease     # unsigniert, sofern kein Keystore gesetzt ist
 ```

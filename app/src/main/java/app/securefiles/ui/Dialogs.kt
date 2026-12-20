@@ -1,10 +1,13 @@
 package app.securefiles.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -86,14 +89,24 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
     )
 }
 
+/**
+ * Delete confirmation. Where a trash exists it is the default; deleting for
+ * good is the explicit second choice.
+ */
 @Composable
-fun DeleteDialog(entries: List<DocEntry>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun DeleteDialog(
+    entries: List<DocEntry>,
+    trashAvailable: Boolean,
+    onDismiss: () -> Unit,
+    onTrash: () -> Unit,
+    onDeleteForever: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.delete_title, entries.size, entries.size)) },
         text = {
             Column {
-                Text(stringResource(R.string.delete_body))
+                Text(stringResource(if (trashAvailable) R.string.delete_trash_body else R.string.delete_body))
                 Spacer(Modifier.height(12.dp))
                 for (entry in entries.take(5)) {
                     Text(
@@ -107,11 +120,16 @@ fun DeleteDialog(entries: List<DocEntry>, onDismiss: () -> Unit, onConfirm: () -
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            Column(horizontalAlignment = Alignment.End) {
+                if (trashAvailable) {
+                    TextButton(onClick = onTrash) { Text(stringResource(R.string.action_move_to_trash)) }
+                }
+                TextButton(onClick = onDeleteForever) {
+                    Text(stringResource(R.string.action_delete_forever), color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -196,5 +214,168 @@ fun HashDialog(result: HashResult, onDismiss: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    )
+}
+
+// ------------------------------------------------------- open / share prompts
+
+/** Routes the pending [OpenPrompt] of the view model to its dialog. */
+@Composable
+fun OpenPromptDialog(prompt: OpenPrompt, vm: FilesViewModel) {
+    when (prompt) {
+        is OpenPrompt.Warning -> WarningDialog(prompt, onDismiss = vm::dismissPrompt, onOpen = vm::confirmOpen)
+        is OpenPrompt.Apk -> ApkDialog(prompt, onDismiss = vm::dismissPrompt, onInstall = vm::confirmOpen)
+        is OpenPrompt.Zip -> AlertDialog(
+            onDismissRequest = vm::dismissPrompt,
+            title = { Text(stringResource(R.string.zip_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(NameValidator.displaySafe(prompt.entry.name), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.zip_body))
+                }
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = vm::extractHere) { Text(stringResource(R.string.zip_extract_here)) }
+                    TextButton(onClick = vm::confirmOpen) { Text(stringResource(R.string.zip_open_with)) }
+                    TextButton(onClick = vm::dismissPrompt) { Text(stringResource(R.string.action_cancel)) }
+                }
+            },
+        )
+        is OpenPrompt.ShareImage -> AlertDialog(
+            onDismissRequest = vm::dismissPrompt,
+            title = { Text(stringResource(R.string.share_meta_title)) },
+            text = { Text(stringResource(R.string.share_meta_body)) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { vm.confirmShare(removeMetadata = true) }) {
+                        Text(stringResource(R.string.share_meta_remove))
+                    }
+                    TextButton(onClick = { vm.confirmShare(removeMetadata = false) }) {
+                        Text(stringResource(R.string.share_meta_keep))
+                    }
+                    TextButton(onClick = vm::dismissPrompt) { Text(stringResource(R.string.action_cancel)) }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun WarningLines(deceptive: Boolean, detected: String?) {
+    if (deceptive) {
+        Text(stringResource(R.string.risky_deceptive_body), color = MaterialTheme.colorScheme.error)
+    }
+    if (detected != null) {
+        Text(stringResource(R.string.risky_mismatch_body, detected), color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun WarningDialog(prompt: OpenPrompt.Warning, onDismiss: () -> Unit, onOpen: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.risky_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(NameValidator.displaySafe(prompt.entry.name), style = MaterialTheme.typography.labelLarge)
+                WarningLines(prompt.deceptive, prompt.detected?.label)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onOpen) {
+                Text(stringResource(R.string.action_open_anyway), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun ApkField(label: String, value: String, monospace: Boolean = false) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = if (monospace) FontFamily.Monospace else null,
+            )
+        }
+    }
+}
+
+/** Shows what an installation package declares before it is handed to the system installer. */
+@Composable
+private fun ApkDialog(prompt: OpenPrompt.Apk, onDismiss: () -> Unit, onInstall: () -> Unit) {
+    val report = prompt.report
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.apk_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(NameValidator.displaySafe(prompt.entry.name), style = MaterialTheme.typography.labelLarge)
+                WarningLines(prompt.deceptive, null)
+                if (report == null) {
+                    Text(stringResource(R.string.apk_unreadable), color = MaterialTheme.colorScheme.error)
+                } else {
+                    ApkField(stringResource(R.string.apk_package), report.packageName)
+                    ApkField(
+                        stringResource(R.string.apk_version),
+                        "${report.versionName} (${report.versionCode})",
+                    )
+                    ApkField(
+                        stringResource(R.string.apk_sdk),
+                        stringResource(R.string.apk_sdk_value, report.minSdk, report.targetSdk),
+                    )
+                    if (report.signers.isEmpty()) {
+                        Text(stringResource(R.string.apk_no_signature), color = MaterialTheme.colorScheme.error)
+                    } else {
+                        for (signer in report.signers) {
+                            ApkField(
+                                stringResource(R.string.apk_signer),
+                                signer.chunked(8).chunked(4).joinToString("\n") { it.joinToString(" ") },
+                                monospace = true,
+                            )
+                        }
+                    }
+                    ApkField(
+                        pluralStringResource(R.plurals.apk_permissions, report.permissions.size, report.permissions.size),
+                        report.permissions.joinToString("\n") { it.removePrefix("android.permission.") }
+                            .ifEmpty { "–" },
+                    )
+                }
+                Text(stringResource(R.string.apk_hint), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onInstall) {
+                Text(stringResource(R.string.apk_install), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** First-time vault setup: says plainly when the vault content is lost for good. */
+@Composable
+fun VaultSetupDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.vault_setup_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.vault_setup_body))
+                Text(stringResource(R.string.vault_setup_loss), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.vault_setup_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
