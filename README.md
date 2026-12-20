@@ -16,7 +16,8 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Suche im Ordner, Sortierung nach Name, Datum oder Größe, „Alle auswählen“
 - SHA-256-Prüfsumme einer Datei, mit Abgleich gegen eine erwartete Prüfsumme
 - Öffnen und Teilen über die Systemauswahl
-- Optionale App-Sperre, Screenshot-Schutz, dynamische Farben
+- Optionale App-Sperre, Screenshot-Schutz, Ausblenden aus „Letzte Apps“, dynamische Farben
+- Sicherheitsübersicht und Signatur-Fingerabdruck in den Einstellungen
 
 ## Sicherheitsmodell
 
@@ -37,8 +38,8 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 | Bildschirminhalt | `FLAG_SECURE` und leere Vorschau in „Letzte Apps“ (Standard: an) |
 | App-Sperre | Plattform-`BiometricPrompt`, nur starke Biometrie (Klasse 3) oder Gerätesperre; erzwingt den Screenshot-Schutz, damit die Vorschau in „Letzte Apps“ nichts verrät |
 | Kein Abfluss | Backups und Geräteübertragung ausgeschlossen, keine Logs im Release, App schreibt nie in die Zwischenablage |
-| Speichersicherheit | `memtagMode="sync"` (MTE), kein nativer Code |
-| Lieferkette | Nur AndroidX-Abhängigkeiten, feste Repositories, jede Build-Abhängigkeit per SHA-256 geprüft (`gradle/verification-metadata.xml`), GitHub Actions auf Commit-SHA fixiert, kein Abhängigkeits-Blob im APK, R8 aktiv |
+| Speichersicherheit | `memtagMode="sync"` (MTE). Kein eigener nativer Code; die einzige native Bibliothek ist der kleine AndroidX-Pfadhelfer (`libandroidx.graphics.path.so`), den Compose mitbringt. Die CI lässt keine weitere zu |
+| Lieferkette | Nur AndroidX-Abhängigkeiten, feste Repositories, jede Build-Abhängigkeit per SHA-256 geprüft (`gradle/verification-metadata.xml`), GitHub Actions auf Commit-SHA fixiert, Gradle-Distribution per SHA-256 fixiert, kein Abhängigkeits-Blob im APK, R8 aktiv |
 | Release-Sperre | Die CI bricht ab, wenn die fertige APK Berechtigungen oder Komponenten außerhalb der Liste in `ci/verify_apk.py` enthält |
 
 ### Grenzen
@@ -55,7 +56,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 - Die Prüfsummen der Abhängigkeiten wurden beim ersten CI-Build übernommen (Vertrauen beim
   ersten Abruf) und auf Linux erzeugt. Nach einem Versions-Update oder für Builds auf einem
   anderen Betriebssystem: `./gradlew --write-verification-metadata sha256 assembleRelease`.
-- Noch offen: SHA-256 der Gradle-Distribution im Wrapper, `targetSdk` 37.
+- Noch offen: `targetSdk` 37, stabiler Signaturschlüssel.
 
 ## Bauen
 
