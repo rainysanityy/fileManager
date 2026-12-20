@@ -253,4 +253,7 @@
     <string name="quick_camera">Camera</string>
     <string name="quick_music">Music</string>
     <string name="quick_movies">Videos</string>
+
+    <string name="about_license">Licence</string>
+    <string name="about_license_body">Free software under the GNU General Public License, version 3. It comes with absolutely no warranty. You may redistribute it under the terms of that licence. Source code:</string>
 </resources>

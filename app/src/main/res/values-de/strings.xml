@@ -251,4 +251,7 @@
     <string name="quick_camera">Kamera</string>
     <string name="quick_music">Musik</string>
     <string name="quick_movies">Videos</string>
+
+    <string name="about_license">Lizenz</string>
+    <string name="about_license_body">Freie Software unter der GNU General Public License, Version 3. Ohne jede Gewährleistung. Du darfst sie unter den Bedingungen dieser Lizenz weitergeben. Quellcode:</string>
 </resources>

@@ -110,3 +110,15 @@ installierbar, aber jede Version hat eine andere Signatur (kein Update über ein
 bestehende Installation). Für eine stabile Signatur diese Repository-Secrets setzen:
 `SECUREFILES_KEYSTORE_B64` (Keystore, Base64), `SECUREFILES_KEYSTORE_PASSWORD`,
 `SECUREFILES_KEY_ALIAS`.
+
+## Lizenz
+
+Copyright (C) 2026 rainysanityy
+
+Dieses Programm ist freie Software: Du kannst es unter den Bedingungen der GNU General Public
+License, Version 3, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder
+verändern. Es wird in der Hoffnung verbreitet, dass es nützlich ist, aber OHNE JEDE
+GEWÄHRLEISTUNG, auch ohne die implizite Gewährleistung der MARKTFÄHIGKEIT oder EIGNUNG FÜR
+EINEN BESTIMMTEN ZWECK. Den vollständigen Text enthält die Datei [LICENSE](LICENSE).
+
+Die verwendeten AndroidX-Bibliotheken stehen unter der Apache License 2.0.

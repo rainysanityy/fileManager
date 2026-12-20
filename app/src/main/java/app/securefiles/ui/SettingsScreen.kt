@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 rainysanityy
+
 package app.securefiles.ui
 
 import androidx.activity.compose.BackHandler
@@ -271,7 +274,7 @@ fun SettingsScreen(
             }
 
             SectionHeader(stringResource(R.string.settings_about))
-            Segment(index = 0, count = 2) {
+            Segment(index = 0, count = 3) {
                 Row(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text(
                         stringResource(R.string.about_version),
@@ -281,7 +284,22 @@ fun SettingsScreen(
                     Text(versionName, style = MaterialTheme.typography.bodyLarge)
                 }
             }
-            Segment(index = 1, count = 2) {
+            Segment(index = 1, count = 3) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Text(stringResource(R.string.about_license), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.about_license_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SelectionContainer {
+                        Text(SOURCE_URL, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Segment(index = 2, count = 3) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text(stringResource(R.string.about_fingerprint), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(2.dp))
@@ -308,6 +326,9 @@ fun SettingsScreen(
         VaultSetupDialog(onDismiss = vm::dismissVaultSetup, onConfirm = onSetUpVault)
     }
 }
+
+/** Where the corresponding source code is offered, as the licence requires. */
+private const val SOURCE_URL = "https://github.com/rainysanityy/fileManager"
 
 /** Hero card: what currently holds, as status pills. */
 @Composable
