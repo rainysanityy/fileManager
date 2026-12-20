@@ -11,8 +11,8 @@
     <string name="action_share">Teilen</string>
     <string name="action_hash">SHA-256-Prüfsumme</string>
     <string name="action_delete">Löschen</string>
-    <string name="state_on">Aktiv</string>
-    <string name="state_off">Inaktiv</string>
+    <string name="posture_active">Aktiv</string>
+    <string name="posture_inactive">Inaktiv</string>
 
     <string name="home_subtitle">Kein Netzwerk · kein Vollzugriff auf den Speicher</string>
     <string name="home_grant_folder">Ordner freigeben</string>

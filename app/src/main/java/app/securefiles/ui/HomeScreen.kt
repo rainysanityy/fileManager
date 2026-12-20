@@ -163,7 +163,7 @@ private fun PostureRow(active: Boolean, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = if (active) Icons.Filled.Check else Icons.Filled.Close,
-            contentDescription = stringResource(if (active) R.string.state_on else R.string.state_off),
+            contentDescription = stringResource(if (active) R.string.posture_active else R.string.posture_inactive),
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(10.dp))

@@ -94,12 +94,12 @@ kotlin {
 
 dependencies {
     // Deliberately tiny dependency set: AndroidX only, nothing that talks to a network.
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
-    implementation("androidx.activity:activity-compose:1.12.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
 
     testImplementation("junit:junit:4.13.2")
 }

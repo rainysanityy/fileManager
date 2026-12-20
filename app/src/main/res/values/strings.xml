@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Secure Files</string>
+    <string name="app_name" translatable="false">Secure Files</string>
 
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
@@ -13,8 +13,8 @@
     <string name="action_share">Share</string>
     <string name="action_hash">SHA-256 checksum</string>
     <string name="action_delete">Delete</string>
-    <string name="state_on">Active</string>
-    <string name="state_off">Inactive</string>
+    <string name="posture_active">Active</string>
+    <string name="posture_inactive">Inactive</string>
 
     <string name="home_subtitle">No network · no broad storage access</string>
     <string name="home_grant_folder">Grant folder</string>
