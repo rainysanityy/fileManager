@@ -46,7 +46,7 @@ mit Material 3 Expressive. Entwurfsziel: so wenig Rechte und Angriffsfläche wie
 
 ## Bauen
 
-Voraussetzungen: JDK 17 oder neuer, Android SDK Platform 36.
+Voraussetzungen: JDK 17 oder neuer, Android SDK Platform 37.
 
 ```sh
 ./gradlew testDebugUnitTest   # Tests der Namensprüfung

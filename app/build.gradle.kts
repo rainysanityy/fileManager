@@ -11,7 +11,7 @@ val keystorePath: String? = System.getenv("SECUREFILES_KEYSTORE")
 
 android {
     namespace = "app.securefiles"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.securefiles"

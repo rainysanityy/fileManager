@@ -65,7 +65,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
                 onValueChange = { value = it },
                 singleLine = true,
                 isError = showError,
-                supportingText = { if (showError && problem != null) Text(problemText(problem)) },
+                supportingText = { problem?.takeIf { showError }?.let { Text(problemText(it)) } },
                 // File names are not prose: no autocorrect silently rewriting them.
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
