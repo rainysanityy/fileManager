@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.SETTINGS -> SettingsScreen(
                                 vm = vm,
-                                lockAvailable = AppLock.isAvailable(this),
+                                lockAvailable = AppLock.isAvailable(this@MainActivity),
                                 onToggleLock = ::toggleLock,
                             )
                         }
