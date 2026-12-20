@@ -3,7 +3,7 @@ package app.securefiles.ui
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,15 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -33,19 +35,21 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBar
@@ -58,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -96,6 +99,7 @@ fun BrowserScreen(
                 TopAppBar(
                     title = {
                         Text(
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                             text = if (selecting) {
                                 pluralStringResource(R.plurals.selected_count, selected.size, selected.size)
                             } else {
@@ -106,7 +110,11 @@ fun BrowserScreen(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = vm::navigateUp) {
+                        FilledTonalIconButton(
+                            onClick = vm::navigateUp,
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
+                        ) {
                             if (selecting) {
                                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
                             } else {
@@ -194,7 +202,10 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    HorizontalFloatingToolbar(expanded = true) {
+                    HorizontalFloatingToolbar(
+                        expanded = true,
+                        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                    ) {
                         IconButton(onClick = { vm.stageSelection(move = false) }) {
                             Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.action_copy))
                         }
@@ -221,7 +232,6 @@ fun BrowserScreen(
                             Icon(
                                 Icons.Filled.Delete,
                                 stringResource(R.string.action_delete),
-                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
@@ -231,17 +241,19 @@ fun BrowserScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
-                vm.loading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(64.dp))
+                vm.loading -> LoadingIndicator(modifier = Modifier.align(Alignment.Center).size(96.dp))
                 vm.loadFailed -> CenterMessage(stringResource(R.string.browser_load_failed))
                 vm.entries.isEmpty() -> CenterMessage(stringResource(R.string.browser_empty))
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    items(vm.entries, key = { it.documentId }) { entry ->
+                    itemsIndexed(vm.entries, key = { _, entry -> entry.documentId }) { index, entry ->
                         EntryRow(
                             entry = entry,
+                            index = index,
+                            count = vm.entries.size,
                             selected = entry.documentId in vm.selection,
                             onClick = {
                                 when {
@@ -324,24 +336,38 @@ private fun Breadcrumbs(crumbs: List<Crumb>, onJump: (Int) -> Unit) {
 
 @Composable
 private fun CenterMessage(text: String) {
-    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ShapeBadge(shape = MaterialShapes.Clover8Leaf.toShape(), container = colors.secondaryContainer, size = 128.dp) {
+            Icon(
+                painterResource(R.drawable.ic_folder),
+                contentDescription = null,
+                tint = colors.onSecondaryContainer,
+                modifier = Modifier.size(48.dp),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(text = text, style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurfaceVariant)
     }
 }
 
+/** One row of the segmented file list. Shape and colour of the badge encode the kind of entry. */
 @Composable
 private fun EntryRow(
     entry: DocEntry,
+    index: Int,
+    count: Int,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     val deceptive = NameValidator.isDeceptive(entry.name)
     val meta = remember(entry) {
         buildString {
@@ -360,59 +386,87 @@ private fun EntryRow(
             }
         }
     }
-    val colors = MaterialTheme.colorScheme
-    val badgeShape = if (entry.isDirectory) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(14.dp)
 
-    ListItem(
+    val mime = entry.mimeType
+    val badgeShape = when {
+        selected -> MaterialShapes.Sunny.toShape()
+        entry.isDirectory -> MaterialShapes.Cookie9Sided.toShape()
+        mime.startsWith("image/") -> MaterialShapes.Flower.toShape()
+        mime.startsWith("video/") -> MaterialShapes.Slanted.toShape()
+        mime.startsWith("audio/") -> MaterialShapes.Clover4Leaf.toShape()
+        mime.startsWith("text/") || mime == "application/pdf" -> MaterialShapes.Arch.toShape()
+        else -> MaterialShapes.Square.toShape()
+    }
+    val badgeColor = when {
+        selected -> colors.primary
+        entry.isDirectory -> colors.primaryContainer
+        mime.startsWith("image/") || mime.startsWith("video/") -> colors.tertiaryContainer
+        mime.startsWith("audio/") -> colors.secondaryContainer
+        else -> colors.surfaceContainerHighest
+    }
+    val iconTint = when {
+        selected -> colors.onPrimary
+        entry.isDirectory -> colors.onPrimaryContainer
+        mime.startsWith("image/") || mime.startsWith("video/") -> colors.onTertiaryContainer
+        mime.startsWith("audio/") -> colors.onSecondaryContainer
+        else -> colors.onSurfaceVariant
+    }
+    val rowColor by animateColorAsState(
+        targetValue = if (selected) colors.secondaryContainer else colors.surfaceContainer,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "rowColor",
+    )
+    val shape = segmentShape(index, count, selected)
+
+    Surface(
+        shape = shape,
+        color = rowColor,
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .fillMaxWidth()
+            .clip(shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        colors = ListItemDefaults.colors(
-            containerColor = if (selected) colors.secondaryContainer else Color.Transparent,
-        ),
-        leadingContent = {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(badgeShape)
-                    .background(
-                        when {
-                            selected -> colors.primary
-                            entry.isDirectory -> colors.tertiaryContainer
-                            else -> colors.surfaceContainerHigh
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShapeBadge(shape = badgeShape, container = badgeColor) {
                 when {
-                    selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = colors.onPrimary)
-                    entry.isDirectory -> Icon(
-                        painterResource(R.drawable.ic_folder),
-                        contentDescription = null,
-                        tint = colors.onTertiaryContainer,
+                    selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = iconTint)
+                    entry.isDirectory -> Icon(painterResource(R.drawable.ic_folder), null, tint = iconTint)
+                    else -> Icon(painterResource(R.drawable.ic_file), null, tint = iconTint)
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = NameValidator.displaySafe(entry.name),
+                    style = if (entry.isDirectory) {
+                        MaterialTheme.typography.titleMediumEmphasized
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                when {
+                    // Never let a spoofed name pass silently.
+                    deceptive -> Text(
+                        stringResource(R.string.entry_deceptive),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
                     )
-                    else -> Icon(
-                        painterResource(R.drawable.ic_file),
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
+                    meta.isNotEmpty() -> Text(
+                        meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
                     )
                 }
             }
-        },
-        headlineContent = {
-            Text(NameValidator.displaySafe(entry.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        supportingContent = {
-            when {
-                // Never let a spoofed name pass silently.
-                deceptive -> Text(stringResource(R.string.entry_deceptive), color = colors.error)
-                meta.isNotEmpty() -> Text(meta)
-            }
-        },
-        trailingContent = {
             if (deceptive) {
+                Spacer(Modifier.width(8.dp))
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = colors.error)
             }
-        },
-    )
+        }
+    }
 }

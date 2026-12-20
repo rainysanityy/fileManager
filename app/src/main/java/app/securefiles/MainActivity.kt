@@ -10,10 +10,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.IntOffset
 import app.securefiles.data.DocEntry
 import app.securefiles.security.AppLock
 import app.securefiles.security.SafeIntents
@@ -57,7 +64,18 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) {
                         vm.messages.collect { snackbar.showSnackbar(it) }
                     }
-                    Crossfade(targetState = vm.screen, label = "screen") { screen ->
+                    // Screen changes slide with the expressive (springy) spatial spec.
+                    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                    AnimatedContent(
+                        targetState = vm.screen,
+                        transitionSpec = {
+                            val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                            (slideInHorizontally(spatial) { direction * it / 4 } + fadeIn(effects)) togetherWith
+                                (slideOutHorizontally(spatial) { -direction * it / 4 } + fadeOut(effects))
+                        },
+                        label = "screen",
+                    ) { screen ->
                         when (screen) {
                             Screen.HOME -> HomeScreen(
                                 vm = vm,
