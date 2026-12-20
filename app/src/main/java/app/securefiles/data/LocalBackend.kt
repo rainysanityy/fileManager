@@ -63,6 +63,33 @@ internal class LocalBackend(context: Context) : Backend {
         }
     }
 
+    /**
+     * The standard folders of the primary storage that actually exist. Only
+     * available with all files access; the paths come from the platform, not
+     * from user input, and still pass through PathGuard when they are opened.
+     */
+    fun quickFolders(): List<QuickFolder> {
+        val primaryPath = try {
+            storage.primaryStorageVolume.directory?.canonicalPath
+        } catch (e: IOException) {
+            null
+        } ?: return emptyList()
+        val primary = roots().firstOrNull { it.rootDocumentId == primaryPath } ?: return emptyList()
+        val volume = primary.volume as Volume.Local
+        val candidates = listOf(
+            QuickFolder.Kind.DOWNLOADS to Environment.DIRECTORY_DOWNLOADS,
+            QuickFolder.Kind.DOCUMENTS to Environment.DIRECTORY_DOCUMENTS,
+            QuickFolder.Kind.PICTURES to Environment.DIRECTORY_PICTURES,
+            QuickFolder.Kind.CAMERA to Environment.DIRECTORY_DCIM,
+            QuickFolder.Kind.MUSIC to Environment.DIRECTORY_MUSIC,
+            QuickFolder.Kind.MOVIES to Environment.DIRECTORY_MOVIES,
+        )
+        return candidates.mapNotNull { (kind, name) ->
+            val dir = File(primaryPath, name)
+            if (dir.isDirectory && !isLink(dir)) QuickFolder(kind, volume, primary.name, dir.path) else null
+        }
+    }
+
     /** The volume root, but only if access is still granted and the volume is still mounted. */
     private fun root(volume: Volume): File {
         val rootPath = (volume as Volume.Local).rootPath

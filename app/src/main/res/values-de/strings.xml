@@ -244,4 +244,11 @@
     <string name="recents_clear">Leeren</string>
     <string name="settings_history">Zuletzt geöffnete Dateien merken</string>
     <string name="settings_history_summary">Zeigt die zuletzt geöffneten Dateien auf der Startseite. Nur in dieser App gespeichert, nie für Tresordateien. Ausschalten leert die Liste.</string>
+
+    <string name="quick_downloads">Downloads</string>
+    <string name="quick_documents">Dokumente</string>
+    <string name="quick_pictures">Bilder</string>
+    <string name="quick_camera">Kamera</string>
+    <string name="quick_music">Musik</string>
+    <string name="quick_movies">Videos</string>
 </resources>

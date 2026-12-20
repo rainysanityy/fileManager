@@ -63,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.securefiles.R
+import app.securefiles.data.QuickFolder
 import app.securefiles.data.RecentFile
 import app.securefiles.data.RootEntry
 import app.securefiles.data.Volume
@@ -130,6 +131,12 @@ fun HomeScreen(
                     onOpen = { vm.openRoot(volume) },
                     modifier = Modifier.animateItem(),
                 )
+            }
+            if (vm.quickFolders.isNotEmpty()) {
+                item(key = "quick") {
+                    Spacer(Modifier.height(12.dp))
+                    QuickAccess(folders = vm.quickFolders, onOpen = vm::openQuickFolder)
+                }
             }
             if (!vm.allFilesAccess) {
                 item(key = "allfiles") {
@@ -236,6 +243,61 @@ fun HomeScreen(
                 TextButton(onClick = { revokeTarget = null }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
+    }
+}
+
+private fun quickLabel(kind: QuickFolder.Kind): Int = when (kind) {
+    QuickFolder.Kind.DOWNLOADS -> R.string.quick_downloads
+    QuickFolder.Kind.DOCUMENTS -> R.string.quick_documents
+    QuickFolder.Kind.PICTURES -> R.string.quick_pictures
+    QuickFolder.Kind.CAMERA -> R.string.quick_camera
+    QuickFolder.Kind.MUSIC -> R.string.quick_music
+    QuickFolder.Kind.MOVIES -> R.string.quick_movies
+}
+
+/** Two-column tiles for the folders one needs all the time. */
+@Composable
+private fun QuickAccess(folders: List<QuickFolder>, onOpen: (QuickFolder, String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in folders.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (folder in pair) {
+                    val label = stringResource(quickLabel(folder.kind))
+                    val shape = RoundedCornerShape(24.dp)
+                    Surface(
+                        shape = shape,
+                        color = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(shape)
+                            .clickable { onOpen(folder, label) }
+                            .testTag("quick-" + folder.kind.name),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_folder),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                // Keep a lone last tile at half width.
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 

@@ -15,6 +15,17 @@ sealed interface Volume {
     data object Vault : Volume
 }
 
+/** A well-known folder of the internal storage, offered as a shortcut on the start page. */
+data class QuickFolder(
+    val kind: Kind,
+    val volume: Volume.Local,
+    val volumeName: String,
+    /** Canonical path of the folder; re-validated against the volume on every use. */
+    val path: String,
+) {
+    enum class Kind { DOWNLOADS, DOCUMENTS, PICTURES, CAMERA, MUSIC, MOVIES }
+}
+
 /** One deleted entry waiting in the trash of a local volume. */
 data class TrashItem(
     val volume: Volume.Local,

@@ -73,6 +73,15 @@ class DocumentRepository(context: Context) {
         volumes + saf.roots().sortedBy { it.name.lowercase() }
     }
 
+    /** Shortcuts to the standard folders (Downloads, Documents, ...); empty without all files access. */
+    suspend fun quickFolders(): List<QuickFolder> = withContext(Dispatchers.IO) {
+        try {
+            guard { local.quickFolders() }
+        } catch (e: IOException) {
+            emptyList()
+        }
+    }
+
     // ---------------------------------------------------------------- vault
 
     val isVaultInitialized: Boolean get() = vault.isInitialized()

@@ -80,6 +80,22 @@ class AppUiTest {
     }
 
     @Test
+    fun quickAccessOpensDownloads() {
+        // The standard folders appear as shortcuts once all files access is granted.
+        compose.waitUntilAtLeastOneExists(hasTestTag("quick-DOWNLOADS"), TIMEOUT)
+        compose.onNodeWithTag("quick-DOWNLOADS").performClick()
+        // We are inside the folder: its label is the title and the "new" button is there.
+        awaitText(string(R.string.quick_downloads))
+        compose.waitUntilAtLeastOneExists(
+            androidx.compose.ui.test.hasContentDescription(string(R.string.action_new)),
+            TIMEOUT,
+        )
+        // "Up" leads to the storage volume, not back to the start page.
+        compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("entries"), TIMEOUT)
+    }
+
+    @Test
     fun createTrashAndRestoreFolderOnRealStorage() {
         // With all files access the internal storage appears as a volume card.
         compose.waitUntilAtLeastOneExists(hasTestTag("volume"), TIMEOUT)

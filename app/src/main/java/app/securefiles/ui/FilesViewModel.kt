@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import app.securefiles.R
 import app.securefiles.data.DocEntry
 import app.securefiles.data.DocumentRepository
+import app.securefiles.data.QuickFolder
 import app.securefiles.data.RecentFile
 import app.securefiles.data.RecentsStore
 import app.securefiles.data.RootEntry
@@ -106,6 +107,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var trashItems by mutableStateOf<List<TrashItem>>(emptyList())
+        private set
+    var quickFolders by mutableStateOf<List<QuickFolder>>(emptyList())
         private set
 
     var currentVolume by mutableStateOf<Volume?>(null)
@@ -272,6 +275,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             roots = repo.roots()
             trashItems = repo.trashItems()
+            quickFolders = repo.quickFolders()
         }
     }
 
@@ -305,6 +309,15 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     fun openRoot(root: RootEntry) {
         currentVolume = root.volume
         crumbs = listOf(Crumb(root.rootDocumentId, root.name))
+        closeSearch()
+        screen = Screen.BROWSER
+        reload()
+    }
+
+    /** Jumps straight into a standard folder; "up" leads to the volume it lives on. */
+    fun openQuickFolder(folder: QuickFolder, label: String) {
+        currentVolume = folder.volume
+        crumbs = listOf(Crumb(folder.volume.rootPath, folder.volumeName), Crumb(folder.path, label))
         closeSearch()
         screen = Screen.BROWSER
         reload()

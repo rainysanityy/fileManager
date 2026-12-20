@@ -246,4 +246,11 @@
     <string name="recents_clear">Clear</string>
     <string name="settings_history">Remember recently opened files</string>
     <string name="settings_history_summary">Shows the last files you opened on the start page. Stored only in this app, never for vault files. Switching it off clears the list.</string>
+
+    <string name="quick_downloads">Downloads</string>
+    <string name="quick_documents">Documents</string>
+    <string name="quick_pictures">Pictures</string>
+    <string name="quick_camera">Camera</string>
+    <string name="quick_music">Music</string>
+    <string name="quick_movies">Videos</string>
 </resources>
