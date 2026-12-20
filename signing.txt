@@ -1,0 +1,5 @@
+signing=ephemeral CI key (set SECUREFILES_KEYSTORE_B64 for a stable one)
+V3.0 Signer: certificate DN: CN=Secure Files ephemeral CI key
+V3.0 Signer: certificate SHA-256 digest: 6cbda771555708c140dd1d0013104215f05c5d7df09f80a27fda7210a94d78f5
+V3.0 Signer: certificate SHA-1 digest: b4e4a4794011b5abfdcc991ec58d8f322f8e1d69
+V3.0 Signer: certificate MD5 digest: 45b2b0b38b8627c88196480c7c52db24

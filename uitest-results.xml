@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="5" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-20T22:20:55" hostname="localhost">
+  <testsuite name="app.securefiles.AppUiTest" tests="5" failures="0" errors="0" skipped="0" time="15.513" timestamp="2026-12-20T22:20:55" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="vaultRefusesToOpenWithoutScreenLock" classname="app.securefiles.AppUiTest" time="2.626" />
+    <testcase name="quickAccessOpensDownloads" classname="app.securefiles.AppUiTest" time="1.996" />
+    <testcase name="languageCanBeSwitchedInTheSettings" classname="app.securefiles.AppUiTest" time="3.285" />
+    <testcase name="startPageAndSettingsRender" classname="app.securefiles.AppUiTest" time="1.567" />
+    <testcase name="createTrashAndRestoreFolderOnRealStorage" classname="app.securefiles.AppUiTest" time="6.039" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,1 @@
+APK gate passed: 8 permissions, 4 components.
